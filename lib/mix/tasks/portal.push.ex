@@ -1,9 +1,10 @@
 defmodule Mix.Tasks.Portal.Push do
   @shortdoc "Shows the push notification setup, and sends a test push"
   @moduledoc """
-  Shows which platforms this Mac can push to (the credentials in
-  `~/.config/portal/push/`, see `Mix.Portal.Push`) and how many phones
-  registered for pushes in each paired room. Never prints a token.
+  Shows how this Mac pushes to each platform (its own credentials in
+  `~/.config/portal/push/`, else the push relay; see `Mix.Portal.Push`) and
+  how many phones registered for pushes in each paired room. Never prints a
+  token.
 
       mix portal.push          # the setup
       mix portal.push --test   # and a test notification to every registered phone
@@ -26,11 +27,11 @@ defmodule Mix.Tasks.Portal.Push do
     config = config!()
     path = Push.tokens_path(Host.config_path())
     tokens = Push.load_tokens(path)
-    available = Push.available()
+    routes = Push.routes()
 
-    shell.info("Push credentials in #{Push.dir()}:")
-    shell.info("  Android (FCM): #{if :android in available, do: "yes", else: "no"}")
-    shell.info("  iOS (APNs): #{if :ios in available, do: "yes", else: "no"}")
+    shell.info("Push credentials in #{Push.dir()}, push relay: #{Push.relay_url() || "off"}")
+    shell.info("  Android (FCM): #{route(routes[:android])}")
+    shell.info("  iOS (APNs): #{route(routes[:ios])}")
 
     if tokens == %{},
       do: shell.info("No phone registered for pushes yet: open Portal on the phone."),
@@ -38,6 +39,10 @@ defmodule Mix.Tasks.Portal.Push do
 
     if opts[:test], do: test(config, tokens, path)
   end
+
+  defp route(:local), do: "this Mac's credentials"
+  defp route(:relay), do: "the push relay"
+  defp route(nil), do: "no"
 
   defp config! do
     case Host.load_config() do
@@ -65,7 +70,11 @@ defmodule Mix.Tasks.Portal.Push do
     shell = Mix.shell()
     platforms = Push.start()
 
-    if platforms == [], do: Mix.raise("No push credentials: see the README's Notifications.")
+    if platforms == [],
+      do:
+        Mix.raise(
+          "No push credentials and the push relay is off: see the README's Notifications."
+        )
 
     payload = %{title: "Portal test", body: "push works · #{config.name}"}
 
@@ -98,7 +107,7 @@ defmodule Mix.Tasks.Portal.Push do
     if entry.platform in platforms do
       tested(shell, label, entry, Push.send(entry.token, entry.platform, payload))
     else
-      shell.info("#{label}: skipped (no #{entry.platform} credentials)")
+      shell.info("#{label}: skipped (no #{entry.platform} credentials, push relay off)")
       [entry]
     end
   end

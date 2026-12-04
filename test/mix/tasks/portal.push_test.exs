@@ -5,6 +5,7 @@ defmodule Mix.Tasks.Portal.PushTest do
   alias Mix.Portal.Host
   alias Mix.Portal.Push
   alias Mix.Tasks.Portal.Push, as: PushTask
+  alias Portal.Test.PushRelay
 
   @moduletag :tmp_dir
 
@@ -60,7 +61,7 @@ defmodule Mix.Tasks.Portal.PushTest do
     lines = output()
 
     assert lines == [
-             "Push credentials in #{Push.dir()}:",
+             "Push credentials in #{Push.dir()}, push relay: off",
              "  Android (FCM): no",
              "  iOS (APNs): no",
              "Phones of this pairing: 2 android, 1 ios",
@@ -100,7 +101,7 @@ defmodule Mix.Tasks.Portal.PushTest do
              "android phone 1: ok",
              "android phone 2: error: FCM doesn't know the token (dropped it)",
              "android phone 3: error: FCM said 503: <token> unavailable",
-             "ios phone 4: skipped (no ios credentials)"
+             "ios phone 4: skipped (no ios credentials, push relay off)"
            ]
 
     refute Enum.join(lines) =~ "tok-"
@@ -116,7 +117,42 @@ defmodule Mix.Tasks.Portal.PushTest do
     assert Enum.map(Push.load_tokens(path)[room], & &1.token) == ["tok-ok", "tok-busy", "tok-ios"]
   end
 
-  test "--test without credentials says so" do
-    assert_raise Mix.Error, ~r/No push credentials/, fn -> PushTask.run(["--test"]) end
+  test "--test without credentials and with the relay off says so" do
+    assert_raise Mix.Error, ~r/No push credentials and the push relay is off/, fn ->
+      PushTask.run(["--test"])
+    end
+  end
+
+  test "--test through the relay, for the platforms without credentials, drops a gone token",
+       %{config: config, path: path} do
+    room = config.link.room_id
+    PushRelay.start(%{"tok-gone" => {410, %{error: "gone"}}})
+    Application.put_env(:portal, :push_sender, FakePush)
+    Application.put_env(:portal, :fake_push, %{pid: self(), available: [:android], answers: %{}})
+
+    tokens =
+      %{}
+      |> Push.add_token(room, :ios, "tok-gone", 1)
+      |> Push.add_token(room, :ios, "tok-ios", 2)
+      |> Push.add_token(room, :android, "tok-android", 3)
+
+    :ok = Push.save_tokens(path, tokens)
+
+    PushTask.run(["--test"])
+    lines = output()
+
+    assert [_dir, "  Android (FCM): this Mac's credentials", "  iOS (APNs): the push relay" | _] =
+             lines
+
+    assert Enum.take(lines, -3) == [
+             "android phone 1: ok",
+             "ios phone 2: ok",
+             "ios phone 3: error: the push relay says the token is gone (dropped it)"
+           ]
+
+    refute Enum.join(lines) =~ "tok-"
+    assert_received {:fake_push, "tok-android", :android, _payload}
+    assert_received {:relay_push, %{"token" => "tok-ios", "title" => "Portal test"}}
+    assert Enum.map(Push.load_tokens(path)[room], & &1.token) == ["tok-android", "tok-ios"]
   end
 end

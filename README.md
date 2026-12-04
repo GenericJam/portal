@@ -69,11 +69,30 @@ The phone hears about three things in the sessions of its paired Macs:
   tool, below).
 
 `mix portal.host` sees them. While Portal is open, the phone posts them as
-local notifications. With push credentials on the Mac, it also pushes them
-(FCM for Android, APNs for iOS), so they arrive when Portal is closed. A
-phone registers for pushes on its own once it is paired. While a registered
-phone can be pushed to, the host keeps asking omp every 5 s even with no
-phone connected. Tapping a notification opens that session.
+local notifications. The host also pushes them (FCM for Android, APNs for
+iOS), so they arrive when Portal is closed. A phone registers for pushes on
+its own once it is paired. While a registered phone can be pushed to, the
+host keeps asking omp every 5 s even with no phone connected. Tapping a
+notification opens that session.
+
+**Through the push relay, out of the box.** A Mac without push credentials
+sends its pushes through the app author's relay at
+`https://genericjam.com/portal/push`, which holds the app's FCM and APNs
+credentials and works for Portal as published (TestFlight, App Store,
+release builds). The relay sees each push in transit: the notification's
+title and text, the phone's push token, and the ids (pairing room, session)
+that let a tap open the session. It passes them on to FCM or APNs and keeps
+none of it: no log or store of tokens or text, only in-memory rate limit
+counters (30 pushes a minute per phone). A token the relay reports as gone
+is dropped.
+`PORTAL_PUSH_RELAY=off` turns the relay off; `PORTAL_PUSH_RELAY=<url>`
+points the host at another relay.
+
+**Your own credentials (optional).** For a build of your own (a development
+build gets sandbox APNs tokens the relay can't push to), put credentials on
+the Mac. A platform with credentials uses them instead of the relay; when
+your APNs credentials call an iPhone's token bad (a TestFlight build's
+production token sent to sandbox), that push goes through the relay.
 
 The credentials live in `~/.config/portal/push/` (`$PORTAL_PUSH_DIR`
 overrides it), never in this repo. The host reads them when it starts, so
@@ -119,7 +138,7 @@ restart it after adding them. The push tokens phones registered are in
 Check the setup:
 
 ```bash
-mix portal.push          # which platforms have credentials, how many phones registered
+mix portal.push          # per platform: own credentials or the relay; how many phones registered
 mix portal.push --test   # send "Portal test" to every registered phone
 ```
 

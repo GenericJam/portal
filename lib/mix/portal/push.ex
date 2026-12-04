@@ -2,8 +2,9 @@ defmodule Mix.Portal.Push do
   @moduledoc """
   Push notifications from this Mac to the paired phones, for the Mac
   directory (`Mix.Portal.Host`) and `mix portal.push`: the credentials,
-  the phones' push tokens, and sending through `mob_push` (FCM HTTP v1 for
-  Android, APNs for iOS).
+  the phones' push tokens, and sending, through `mob_push` (FCM HTTP v1 for
+  Android, APNs for iOS) with this Mac's own credentials, else through the
+  push relay.
 
   The credentials live in `~/.config/portal/push/` (`$PORTAL_PUSH_DIR`
   overrides it), never in the repo:
@@ -15,14 +16,23 @@ defmodule Mix.Portal.Push do
       directory or absolute) and `env` is `"sandbox"` (the default) or
       `"production"`. iOS then gets pushes.
 
+  A platform without credentials here goes through the push relay
+  (`relay_url/0`): `POST` `%{"v" => 1, "platform", "token", "title", "body",
+  "data"}` as JSON, and the relay sends it with the app's own credentials
+  (APNs production, for TestFlight and App Store builds). The relay answers
+  200 when sent, 410 when the token is gone, and 400, 429, 502 or 503
+  otherwise. Local credentials win, but an iPhone token local APNs calls a
+  `BadDeviceToken` (a production token, sent to sandbox) is tried again
+  through the relay.
+
   The tokens are in `push_tokens.json` next to the host's config file,
   readable by this user only: `%{"v" => 1, "rooms" => %{room => [%{"platform",
   "token", "seen"}]}}`, at most 10 per directory room, newest first. A
   token is a secret: it never goes to a log or to the terminal.
 
-  The sender is `MobPush`, or the module in the app env
+  The local sender is `MobPush`, or the module in the app env
   `config :portal, :push_sender` (a test's stand-in), which has `send/3`
-  as `MobPush.send/3` and `available/0`.
+  as `MobPush.send/3` and `available/0`, the platforms it has credentials for.
   """
 
   require Logger
@@ -38,6 +48,13 @@ defmodule Mix.Portal.Push do
   @max_tokens 10
   @default_dir "~/.config/portal/push"
   @platforms %{"android" => :android, "ios" => :ios}
+  @default_relay "https://genericjam.com/portal/push"
+  # The relay's limits, in bytes: longer text is cut, other data left out.
+  @max_title 200
+  @max_body 1000
+  @max_value 256
+  @data_keys ["machine", "sid", "kind", "notice"]
+  @relay_timeout 15_000
 
   # ── credentials ──
 
@@ -85,71 +102,183 @@ defmodule Mix.Portal.Push do
   end
 
   @doc """
-  The platforms this Mac can push to: those with credentials (`credentials/1`),
-  or the stand-in sender's.
+  The push relay's URL: `$PORTAL_PUSH_RELAY`, else #{@default_relay}.
+  nil when `$PORTAL_PUSH_RELAY` is `off`.
   """
-  @spec available() :: [platform()]
-  def available do
+  @spec relay_url() :: String.t() | nil
+  def relay_url do
+    case System.get_env("PORTAL_PUSH_RELAY") do
+      "off" -> nil
+      url when url in [nil, ""] -> @default_relay
+      url -> url
+    end
+  end
+
+  @doc """
+  How this Mac pushes to each platform: `:local` with its own credentials
+  (`credentials/1`, or the stand-in sender's platforms), else `:relay` when
+  the relay is on. A platform it can't push to is left out.
+  """
+  @spec routes() :: %{optional(platform()) => :local | :relay}
+  def routes do
+    local = local_platforms()
+    relay? = relay_url() != nil
+
+    for platform <- [:android, :ios], platform in local or relay?, into: %{} do
+      {platform, if(platform in local, do: :local, else: :relay)}
+    end
+  end
+
+  defp local_platforms do
     case Application.get_env(:portal, :push_sender) do
       nil -> dir() |> credentials() |> platforms()
       sender -> sender.available()
     end
   end
 
+  @doc "The platforms this Mac can push to (`routes/0`)."
+  @spec available() :: [platform()]
+  def available, do: platforms(routes())
+
   @doc """
-  Configures `mob_push` with the credentials and starts it, so `send/3`
-  works: the platforms it can push to, `[]` without credentials. With a
-  stand-in sender, its platforms.
+  Configures `mob_push` with the local credentials and starts it, so
+  `send/3` works: the platforms it can push to (`available/0`).
   """
   @spec start() :: [platform()]
   def start do
-    case Application.get_env(:portal, :push_sender) do
-      nil -> start_mob_push(credentials())
-      sender -> sender.available()
-    end
+    if Application.get_env(:portal, :push_sender) == nil, do: start_mob_push(credentials())
+    available()
   end
 
-  defp start_mob_push(credentials) when credentials == %{}, do: []
+  defp start_mob_push(credentials) when credentials == %{}, do: :ok
 
   defp start_mob_push(credentials) do
     if config = credentials[:android], do: Application.put_env(:mob_push, :fcm, config)
     if config = credentials[:ios], do: Application.put_env(:mob_push, :apns, config)
 
     case Application.ensure_all_started(:mob_push) do
-      {:ok, _apps} ->
-        platforms(credentials)
-
-      {:error, reason} ->
-        Logger.error("Push: mob_push didn't start: #{inspect(reason)}")
-        []
+      {:ok, _apps} -> :ok
+      {:error, reason} -> Logger.error("Push: mob_push didn't start: #{inspect(reason)}")
     end
   end
 
-  defp platforms(credentials), do: Enum.filter([:android, :ios], &Map.has_key?(credentials, &1))
+  defp platforms(map), do: Enum.filter([:android, :ios], &Map.has_key?(map, &1))
 
   # ── sending ──
 
   @doc """
-  Sends `payload` (`%{title, body, data}`) to the phone with `token`.
-  Never raises: a failure is `{:error, reason}`.
+  Sends `payload` (`%{title, body, data}`) to the phone with `token`: with
+  local credentials for `platform`, else through the relay. Never raises:
+  a failure is `{:error, reason}`.
   """
   @spec send(String.t(), platform(), map()) :: :ok | {:error, term()}
   def send(token, platform, payload) do
-    sender = Application.get_env(:portal, :push_sender, MobPush)
-    sender.send(token, platform, payload)
+    if platform in local_platforms(),
+      do: send_local(token, platform, payload),
+      else: relay(token, platform, payload)
   catch
     kind, reason -> {:error, {kind, Exception.format_banner(kind, reason)}}
   end
 
+  defp send_local(token, platform, payload) do
+    sender = Application.get_env(:portal, :push_sender, MobPush)
+    local_result(sender.send(token, platform, payload), token, platform, payload)
+  end
+
+  # A production token (TestFlight, App Store) sent to sandbox APNs.
+  defp local_result({:error, {:apns_error, "BadDeviceToken"}} = error, token, :ios, payload),
+    do: if(relay_url(), do: relay(token, :ios, payload), else: error)
+
+  defp local_result(result, _token, _platform, _payload), do: result
+
+  defp relay(token, platform, payload) do
+    case relay_url() do
+      nil -> {:error, {:relay, :off}}
+      url -> url |> post(relay_body(token, platform, payload)) |> relay_result()
+    end
+  end
+
+  defp relay_body(token, platform, payload) do
+    data =
+      for {key, value} <- Map.get(payload, :data, %{}),
+          key in @data_keys and is_binary(value),
+          into: %{},
+          do: {key, truncate(value, @max_value)}
+
+    JSON.encode!(%{
+      v: 1,
+      platform: Atom.to_string(platform),
+      token: token,
+      title: truncate(Map.get(payload, :title, ""), @max_title),
+      body: truncate(Map.get(payload, :body, ""), @max_body),
+      data: data
+    })
+  end
+
+  @doc """
+  `text` in at most `max` bytes: cut on a UTF-8 character boundary and
+  ended with `…` when it is longer.
+  """
+  @spec truncate(String.t(), pos_integer()) :: String.t()
+  def truncate(text, max) do
+    text = String.replace_invalid(text)
+    if byte_size(text) <= max, do: text, else: cut(text, max - byte_size("…")) <> "…"
+  end
+
+  # The first `n` bytes of `text`, fewer when byte `n` continues a character.
+  defp cut(text, n) do
+    case text do
+      <<_head::binary-size(^n), byte, _rest::binary>> when byte in 0x80..0xBF -> cut(text, n - 1)
+      <<head::binary-size(^n), _rest::binary>> -> head
+    end
+  end
+
+  # :httpc, not mob_push's Req: only the Mac pushes, and only under mix.
+  defp post(url, body) do
+    with {:ok, _apps} <- Application.ensure_all_started([:inets, :ssl]) do
+      request = {String.to_charlist(url), [], ~c"application/json", body}
+
+      options = [
+        timeout: @relay_timeout,
+        connect_timeout: @relay_timeout,
+        autoredirect: false,
+        ssl: [
+          verify: :verify_peer,
+          cacertfile: CAStore.file_path(),
+          customize_hostname_check: [
+            match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+          ]
+        ]
+      ]
+
+      :httpc.request(:post, request, options, body_format: :binary)
+    end
+  end
+
+  defp relay_result({:ok, {{_version, status, _phrase}, _headers, body}}) do
+    case {status, JSON.decode(body)} do
+      {200, _json} -> :ok
+      {410, _json} -> {:error, {:relay, :gone}}
+      {429, _json} -> {:error, {:relay, :rate_limited}}
+      {503, _json} -> {:error, {:relay, :unavailable}}
+      {400, {:ok, %{"reason" => why}}} when is_binary(why) -> {:error, {:relay, {:invalid, why}}}
+      {502, {:ok, %{"reason" => why}}} when is_binary(why) -> {:error, {:relay, {:upstream, why}}}
+      {status, _json} -> {:error, {:relay, status}}
+    end
+  end
+
+  defp relay_result({:error, reason}), do: {:error, {:relay, {:unreachable, reason}}}
+
   @doc """
   True when the push service says the token is gone for good: FCM's
   UNREGISTERED, NOT_FOUND or an invalid registration token, APNs's
-  BadDeviceToken or Unregistered.
+  BadDeviceToken or Unregistered, the relay's 410.
   """
   @spec dead?(term()) :: boolean()
   def dead?(:device_token_not_found), do: true
   def dead?(:device_token_expired), do: true
   def dead?({:apns_error, reason}) when reason in ["BadDeviceToken", "Unregistered"], do: true
+  def dead?({:relay, :gone}), do: true
 
   def dead?({:fcm_error, status, message}) when status in [400, 404] and is_binary(message),
     do: message =~ ~r/registration token|UNREGISTERED|NOT_FOUND|not found/i
@@ -166,11 +295,21 @@ defmodule Mix.Portal.Push do
         :device_token_expired -> "APNs says the token is no longer valid"
         {:apns_error, why} when is_binary(why) -> "APNs said #{why}"
         {:fcm_error, status, why} when is_binary(why) -> "FCM said #{status}: #{why}"
+        {:relay, why} -> relay_text(why)
         other -> inspect(other)
       end
 
     String.replace(text, token, "<token>")
   end
+
+  defp relay_text(:off), do: "no credentials on this Mac, and the push relay is off"
+  defp relay_text(:gone), do: "the push relay says the token is gone"
+  defp relay_text(:rate_limited), do: "the push relay says too many pushes, try later"
+  defp relay_text(:unavailable), do: "the push relay can't push to this platform"
+  defp relay_text({:invalid, why}), do: "the push relay refused the push: #{why}"
+  defp relay_text({:upstream, why}), do: "the push relay's push service failed: #{why}"
+  defp relay_text({:unreachable, why}), do: "can't reach the push relay: #{inspect(why)}"
+  defp relay_text(status) when is_integer(status), do: "the push relay answered HTTP #{status}"
 
   # ── tokens ──
 

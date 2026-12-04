@@ -55,10 +55,11 @@ defmodule Mix.Portal.Host do
   the platforms this Mac can push to (`Mix.Portal.Push`). A phone sends its
   push token in a `push` frame. The host keeps at most 10 per room in
   `push_tokens.json` next to the config file (`tokens:` overrides it), and
-  pushes each notice to them. A token the push service says is gone is
-  dropped. While the room has a token for a platform with credentials, the
-  host asks omp every 5 s (`push_ms:`) even with no phone in the room, so a
-  closed Portal still hears about it.
+  pushes each notice to them, with this Mac's credentials or through the
+  push relay. A token the push service says is gone is dropped. While the
+  room has a token for a platform it can push to, the host asks omp every
+  5 s (`push_ms:`) even with no phone in the room, so a closed Portal still
+  hears about it.
   """
 
   use GenServer
@@ -779,14 +780,21 @@ defmodule Mix.Portal.Host do
   defp log_push([]),
     do:
       Logger.info(
-        "Push: no credentials in #{Push.dir()}, so phones are notified only while Portal is open"
+        "Push: no credentials in #{Push.dir()} and the push relay is off, " <>
+          "so phones are notified only while Portal is open"
       )
 
-  defp log_push(platforms),
-    do: Logger.info("Push: notifying #{Enum.map_join(platforms, " and ", &platform_name/1)}")
+  defp log_push(platforms) do
+    routes = Push.routes()
+    names = Enum.map_join(platforms, " and ", &"#{platform_name(&1)}#{via(routes[&1])}")
+    Logger.info("Push: notifying #{names}")
+  end
 
   defp platform_name(:android), do: "Android phones (FCM)"
   defp platform_name(:ios), do: "iPhones (APNs)"
+
+  defp via(:relay), do: " through the push relay"
+  defp via(_local), do: ""
 
   defp put_token(s, platform, token) do
     room = s.config.link.room_id
