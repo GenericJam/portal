@@ -44,7 +44,7 @@ defmodule Portal.OmpPluginVectorsTest do
   end
 
   test "this code still makes vectors.json", %{vectors: vectors} do
-    made = roundtrip(Portal.OmpPluginVectors.deterministic())
+    made = roundtrip(apply(Portal.OmpPluginVectors, :deterministic, []))
     public = b64(vectors["keys"]["public"])
 
     for {key, value} <- made do
@@ -82,7 +82,7 @@ defmodule Portal.OmpPluginVectorsTest do
     public = b64(vectors["keys"]["public"])
     room = vectors["listings"]["mac"]["room"]
     assert {:ok, listing} = Directory.parse_sessions(ts["listing"]["frame"], public, room)
-    assert Portal.OmpPluginVectors.listing_json(listing) == ts["listing"]["parsed"]
+    assert apply(Portal.OmpPluginVectors, :listing_json, [listing]) == ts["listing"]["parsed"]
 
     tampered = %{ts["listing"]["frame"] | "body" => ts["listing"]["frame"]["body"] <> " "}
     assert Directory.parse_sessions(tampered, public, room) == :error
