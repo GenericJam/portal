@@ -3,7 +3,8 @@ defmodule Portal.Test.CollabRelay do
   A stand-in for omp's Collab relay and host, on localhost, for tests.
 
   Each WebSocket that connects (`/r/<room>?role=guest`) reports to the test
-  process as `{:relay_connected, handler, %{path:, role:}}`; what the guest
+  process as `{:relay_connected, handler, %{path:, role:, port:}}` (`port`
+  tells two relays apart); what the guest
   sends arrives as `{:relay_in, handler, binary}`. The test plays the host:
   `push/3` seals a host frame with the room key and sends it to the guest,
   `close/2` closes the connection with a relay close code.
@@ -58,7 +59,13 @@ defmodule Portal.Test.CollabRelay do
 
     def call(conn, test) do
       conn = Plug.Conn.fetch_query_params(conn)
-      state = %{test: test, path: conn.request_path, role: conn.query_params["role"]}
+
+      state = %{
+        test: test,
+        path: conn.request_path,
+        role: conn.query_params["role"],
+        port: conn.port
+      }
 
       conn
       |> Plug.Conn.upgrade_adapter(
@@ -75,7 +82,7 @@ defmodule Portal.Test.CollabRelay do
 
     @impl true
     def init(state) do
-      send(state.test, {:relay_connected, self(), Map.take(state, [:path, :role])})
+      send(state.test, {:relay_connected, self(), Map.take(state, [:path, :role, :port])})
       {:ok, state}
     end
 

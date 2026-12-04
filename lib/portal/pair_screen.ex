@@ -222,7 +222,7 @@ defmodule Portal.PairScreen do
           padding_top: 8
         ),
         UI.text(Enum.join(words, " · "), size: :emphasis, weight: :regular),
-        UI.text("relay #{Link.relay_host(p.link)}", size: :meta, color: :muted, padding_top: 8)
+        UI.text(relays(p), size: :meta, color: :muted, padding_top: 8)
       ]),
       UI.text(
         "Pair only with your own computer: this phone can then open every session it shares, " <>
@@ -232,6 +232,14 @@ defmodule Portal.PairScreen do
         padding_top: 12
       )
     ]
+  end
+
+  # The connection the code carries: its relay and the fallbacks, by host.
+  defp relays(%{link: link} = p) do
+    case Enum.map(Map.get(p, :fallbacks, []), &URI.parse(&1).host) do
+      [] -> "relay #{Link.relay_host(link)}"
+      hosts -> "relay #{Link.relay_host(link)} · fallback #{Enum.join(hosts, ", ")}"
+    end
   end
 
   defp footer(%{phase: :scan}),

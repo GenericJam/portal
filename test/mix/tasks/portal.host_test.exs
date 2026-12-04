@@ -7,7 +7,11 @@ defmodule Mix.Tasks.Portal.HostTest do
   @moduletag :tmp_dir
 
   setup do
-    saved = Map.new(["PORTAL_HOST_CONFIG", "PORTAL_OMP"], &{&1, System.get_env(&1)})
+    saved =
+      Map.new(
+        ["PORTAL_HOST_CONFIG", "PORTAL_OMP", "PORTAL_RELAY", "PORTAL_RELAY_FALLBACK"],
+        &{&1, System.get_env(&1)}
+      )
 
     on_exit(fn ->
       Enum.each(saved, fn
@@ -62,5 +66,19 @@ defmodule Mix.Tasks.Portal.HostTest do
              "StandardOutPath" => "/Users/k/Library/Logs/portal-host.log",
              "StandardErrorPath" => "/Users/k/Library/Logs/portal-host.log"
            } = plist
+  end
+
+  test "the launch agent keeps the relay settings of this shell, when set" do
+    System.delete_env("PORTAL_RELAY")
+    System.delete_env("PORTAL_RELAY_FALLBACK")
+    refute Map.has_key?(HostTask.agent_env(), "PORTAL_RELAY")
+
+    System.put_env("PORTAL_RELAY", "wss://relay.yourdomain")
+    System.put_env("PORTAL_RELAY_FALLBACK", "wss://backup.example")
+
+    assert %{
+             "PORTAL_RELAY" => "wss://relay.yourdomain",
+             "PORTAL_RELAY_FALLBACK" => "wss://backup.example"
+           } = HostTask.agent_env()
   end
 end

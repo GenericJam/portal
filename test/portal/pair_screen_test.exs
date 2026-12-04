@@ -105,6 +105,21 @@ defmodule Portal.PairScreenTest do
     refute text(view) =~ "Code found"
   end
 
+  test "the scanned code brings its relays: shown before pairing, kept with the machine", %{
+    host: host
+  } do
+    code =
+      Directory.pair_link(host.pairing.link, "studio-mac", host.pairing.public_key, [
+        "wss://relay.example.com"
+      ])
+
+    view = mount_screen(PairScreen) |> scan(code)
+    assert text(view) =~ "relay localhost · fallback relay.example.com"
+
+    view |> render_info({:tap, :pair}) |> render_info({:biometric, :success})
+    assert %{"fallbacks" => ["wss://relay.example.com"]} = Macs.get(host.room)
+  end
+
   test "a collab link scanned here goes to Join; other text and a refused camera are said", %{
     port: port
   } do

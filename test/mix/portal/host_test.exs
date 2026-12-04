@@ -42,6 +42,9 @@ defmodule Mix.Portal.HostTest do
     System.put_env("PORTAL_HOST_CONFIG", Path.join([tmp, "conf", "mac_host.json"]))
     System.put_env("PORTAL_PUSH_DIR", Path.join(tmp, "push"))
     System.put_env("PORTAL_NOTIFY_DIR", Path.join(tmp, "notify"))
+    # The relay comes from the options and the config only.
+    System.delete_env("PORTAL_RELAY")
+    System.delete_env("PORTAL_RELAY_FALLBACK")
 
     on_exit(fn ->
       for name <- [
@@ -50,7 +53,9 @@ defmodule Mix.Portal.HostTest do
             "PORTAL_OMP_SESSIONS",
             "PORTAL_HOST_CONFIG",
             "PORTAL_PUSH_DIR",
-            "PORTAL_NOTIFY_DIR"
+            "PORTAL_NOTIFY_DIR",
+            "PORTAL_RELAY",
+            "PORTAL_RELAY_FALLBACK"
           ],
           do: System.delete_env(name)
     end)
@@ -291,6 +296,106 @@ defmodule Mix.Portal.HostTest do
     Relay.close(relay, 4029)
 
     assert_receive {:EXIT, ^host, {:shutdown, {:refused, "the room is full"}}}, 2_000
+  end
+
+  describe "relays" do
+    # The host's next frame on one relay connection, opened with the room key.
+    defp frame_from(handler) do
+      receive do
+        {:relay_in, ^handler, data} ->
+          {:ok, 0, frame} = Wire.decode(data, @key)
+          frame
+      after
+        3_000 -> flunk("no frame from the host in 3 s")
+      end
+    end
+
+    defp listing_from(handler, config) do
+      {:ok, listing} = Directory.parse_sessions(frame_from(handler), config.public_key, @room)
+      listing
+    end
+
+    defp port_of(config), do: URI.parse(config.link.ws_url).port
+
+    test "the same room on every relay at once; a reply goes back on the relay the phone used",
+         %{config: config, tmp_dir: tmp} do
+      {_server, other} = Relay.start()
+      config = Map.put(config, :fallbacks, ["ws://localhost:#{other}"])
+      main = port_of(config)
+      tokens = Path.join(tmp, "tokens.json")
+      start_supervised!({Host, config: config, poll_ms: 50, tokens: tokens})
+
+      assert_receive {:relay_connected, on_main,
+                      %{port: ^main, role: "host", path: "/r/" <> @room}},
+                     2_000
+
+      assert_receive {:relay_connected, on_other,
+                      %{port: ^other, role: "host", path: "/r/" <> @room}},
+                     2_000
+
+      # A phone on the fallback asks: the answer goes there only.
+      guest_asks(on_other, 1)
+      assert %{sessions: [%{id: "aaa"}]} = listing_from(on_other, config)
+      refute_receive {:relay_in, ^on_main, _}, 300
+
+      # Peer 1 on the main relay is another phone.
+      guest_asks(on_main, 1)
+      assert %{sessions: [%{id: "aaa"}]} = listing_from(on_main, config)
+
+      # A change goes to every relay with a phone on it.
+      set_hosts(tmp, [host("aaa", "Fix the parser"), host("bbb", "Docs")])
+      assert %{sessions: [_, _]} = listing_from(on_main, config)
+      assert %{sessions: [_, _]} = listing_from(on_other, config)
+
+      # A push token works the same on the fallback.
+      push = Wire.encode(Directory.push_frame(:android, "tok-fallback"), @key, 1)
+      Relay.push_raw(on_other, [{:binary, push}])
+      Process.sleep(200)
+      assert %{@room => [%{platform: :android, token: "tok-fallback"}]} = Push.load_tokens(tokens)
+    end
+
+    test "a relay that is down holds up none of the others, and its outage is logged once",
+         %{config: config} do
+      {server, down} = Relay.start()
+      :ok = ThousandIsland.stop(server)
+      {_server, other} = Relay.start()
+      config = %{config | link: %{config.link | ws_url: "ws://localhost:#{down}/r/#{@room}"}}
+      config = Map.put(config, :fallbacks, ["ws://localhost:#{other}"])
+
+      {_result, log} =
+        ExUnit.CaptureLog.with_log(fn ->
+          start_supervised!({Host, config: config, poll_ms: 50})
+          assert_receive {:relay_connected, on_other, %{port: ^other, role: "host"}}, 2_000
+          guest_asks(on_other, 1)
+          assert %{sessions: [%{id: "aaa"}]} = listing_from(on_other, config)
+          # The main relay's socket keeps trying: 1 s, then 2 s.
+          Process.sleep(2_500)
+        end)
+
+      assert [_once] = Regex.scan(~r/localhost: .*reconnecting/, log)
+      refute log =~ @room
+    end
+
+    test "a fallback that refuses the room for good is left out; the main relay still serves",
+         %{config: config} do
+      Process.flag(:trap_exit, true)
+      {_server, other} = Relay.start()
+      config = Map.put(config, :fallbacks, ["ws://localhost:#{other}"])
+      main = port_of(config)
+      {:ok, host} = Host.start_link(config: config, poll_ms: 50)
+      assert_receive {:relay_connected, on_main, %{port: ^main, role: "host"}}, 2_000
+      assert_receive {:relay_connected, on_other, %{port: ^other, role: "host"}}, 2_000
+
+      Relay.close(on_other, 4029)
+      refute_receive {:EXIT, ^host, _}, 300
+
+      guest_asks(on_main, 1)
+      assert %{sessions: [_]} = listing_from(on_main, config)
+
+      # The last relay refusing stops it.
+      Relay.close(on_main, 4029)
+      assert_receive {:EXIT, ^host, {:shutdown, {:refused, "the room is full"}}}, 2_000
+    end
   end
 
   describe "saved sessions" do
@@ -830,6 +935,71 @@ defmodule Mix.Portal.HostTest do
 
       set_hosts(tmp, [host("aaa", "Fix the parser"), host("bbb", "Docs")])
       assert {:ok, %{name: "Lab", sessions: [_, _]}} = take.()
+    end
+
+    test "fallbacks: none by default or in a file from before them; options, then the environment, then the file",
+         %{path: path, config: config} do
+      link = config.link
+
+      v1 = %{
+        v: 1,
+        link: Link.format(link),
+        name: "Studio",
+        secret: Base.url_encode64(config.secret, padding: false)
+      }
+
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, JSON.encode!(v1))
+      assert {:ok, %{link: ^link, fallbacks: []}} = Host.load_config()
+
+      # Fallbacks keep the room.
+      assert {:ok, %{link: ^link, fallbacks: ["wss://backup.example"]}} =
+               Host.ensure_config(fallbacks: ["https://backup.example/"])
+
+      assert %{"v" => 2, "fallbacks" => ["wss://backup.example"]} =
+               JSON.decode!(File.read!(path))
+
+      assert {:ok, %{link: ^link, fallbacks: ["wss://backup.example"]}} = Host.ensure_config([])
+
+      System.put_env("PORTAL_RELAY_FALLBACK", "wss://a.example, wss://b.example")
+      assert {:ok, %{fallbacks: ["wss://a.example", "wss://b.example"]}} = Host.ensure_config([])
+      assert {:ok, %{link: ^link, fallbacks: []}} = Host.ensure_config(fallbacks: [])
+      System.delete_env("PORTAL_RELAY_FALLBACK")
+
+      assert {:error, "A relay must be wss://" <> _} =
+               Host.ensure_config(fallbacks: ["ws://evil.example"])
+
+      assert {:error, "At most 3" <> _} =
+               Host.ensure_config(fallbacks: Enum.map(1..4, &"wss://r#{&1}.example"))
+
+      # Another relay is a new room; the option beats the environment.
+      System.put_env("PORTAL_RELAY", "wss://relay.yourdomain")
+      assert {:ok, %{link: moved, fallbacks: []}} = Host.ensure_config([])
+      assert moved.room_id != link.room_id
+      assert Link.relay(moved) == "wss://relay.yourdomain"
+
+      assert {:ok, %{link: omp}} = Host.ensure_config(relay: "wss://my.omp.sh")
+      assert Link.relay(omp) == "wss://my.omp.sh"
+      System.delete_env("PORTAL_RELAY")
+
+      File.rm!(path)
+      assert {:ok, %{link: fresh, fallbacks: []}} = Host.ensure_config(name: "Studio")
+      assert Link.relay(fresh) == "wss://my.omp.sh"
+    end
+
+    test "a running host opens its room on new fallbacks without a new room",
+         %{config: config} do
+      {_server, other} = Relay.start()
+      relay = Link.relay(config.link)
+      {:ok, %{link: link}} = Host.ensure_config(name: "Studio", relay: relay)
+      start_supervised!({Host, watch_ms: 50, poll_ms: 50})
+      room_path = "/r/" <> link.room_id
+      assert_receive {:relay_connected, _conn, %{path: ^room_path}}, 2_000
+
+      {:ok, %{link: ^link}} = Host.ensure_config(fallbacks: ["ws://localhost:#{other}"])
+
+      assert_receive {:relay_connected, _conn, %{path: ^room_path, port: ^other, role: "host"}},
+                     2_000
     end
   end
 end

@@ -11,10 +11,14 @@ defmodule Mix.Tasks.Portal.PairTest do
     shell = Mix.shell()
     Mix.shell(Mix.Shell.Process)
     System.put_env("PORTAL_HOST_CONFIG", Path.join(tmp, "mac_host.json"))
+    System.delete_env("PORTAL_RELAY")
+    System.delete_env("PORTAL_RELAY_FALLBACK")
 
     on_exit(fn ->
       Mix.shell(shell)
       System.delete_env("PORTAL_HOST_CONFIG")
+      System.delete_env("PORTAL_RELAY")
+      System.delete_env("PORTAL_RELAY_FALLBACK")
     end)
   end
 
@@ -73,5 +77,46 @@ defmodule Mix.Tasks.Portal.PairTest do
     assert shown =~ check
     assert [_qr, _text] = Regex.scan(~r/portal:\/\/mac/, shown)
     assert shown =~ "Code: portal://mac"
+  end
+
+  test "omp's relay and no fallback by default; --fallback adds one to the code, in the same room" do
+    {shown, first} = pair([])
+    assert first.link.ws_url =~ "wss://my.omp.sh/r/"
+    assert first.fallbacks == []
+    assert shown =~ "Relay: my.omp.sh\n"
+
+    {shown, backed} = pair(["--fallback", "wss://backup.example"])
+    assert backed.link == first.link
+    assert backed.fallbacks == ["wss://backup.example"]
+    assert shown =~ "Relay: my.omp.sh (fallback backup.example)"
+    assert shown =~ "pair them again so they know the fallbacks too"
+
+    {_shown, again} = pair([])
+    assert again == backed
+
+    {_shown, none} = pair(["--no-fallback"])
+    assert none.fallbacks == []
+    assert none.link == first.link
+
+    assert_raise Mix.Error, ~r/A relay must be wss:\/\//, fn ->
+      Pair.run(["--fallback", "ws://evil.example"])
+    end
+  end
+
+  test "another relay is a new room, and says phones must pair again" do
+    {_shown, first} = pair([])
+
+    System.put_env("PORTAL_RELAY", "wss://relay.yourdomain")
+    {shown, moved} = pair([])
+    assert moved.link.ws_url =~ "wss://relay.yourdomain/r/"
+    assert moved.link.room_id != first.link.room_id
+    assert moved.public_key == first.public_key
+    assert shown =~ "moved to the relay relay.yourdomain"
+    assert shown =~ "pair them again"
+    assert shown =~ "Relay: relay.yourdomain\n"
+
+    # The flag beats the environment.
+    {_shown, back} = pair(["--relay", "wss://my.omp.sh"])
+    assert back.link.ws_url =~ "wss://my.omp.sh/r/"
   end
 end

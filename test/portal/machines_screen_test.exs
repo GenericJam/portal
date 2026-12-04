@@ -89,6 +89,26 @@ defmodule Portal.MachinesScreenTest do
     assert text(view) =~ "last seen just now"
   end
 
+  test "a machine reached through a fallback relay says so in its status", %{
+    port: port,
+    host: host
+  } do
+    stop_supervised!(Machines)
+    start_supervised!({Machines, directory: [switch_ms: 200, probe_ms: 60_000]})
+    {server, down} = Relay.start()
+    :ok = ThousandIsland.stop(server)
+    {:ok, main} = Link.parse(Relay.link(down, host.room, host.key))
+    pairing = Map.put(%{host.pairing | link: main}, :fallbacks, ["ws://localhost:#{port}"])
+
+    :ok = Machines.pair(pairing)
+    view = mount_screen(MachinesScreen)
+    host = MacHost.connected(host)
+    MacHost.list(host, [], 1_000)
+
+    view = until(view, &match?([%{state: :online, via: "localhost"}], &1))
+    assert text(view) =~ "online · via localhost"
+  end
+
   test "sessions joined by a link of no paired machine form their own group", %{port: port} do
     :ok =
       Store.put("screen-linked-1", %{

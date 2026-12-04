@@ -63,4 +63,30 @@ defmodule Portal.Collab.MacsTest do
     FlakySecureStore.fail([])
     assert [%{"name" => "Studio"}] = Macs.list()
   end
+
+  test "a pairing keeps its fallback relays; a record from before them has none", %{
+    first: first,
+    second: second,
+    key: key
+  } do
+    fallbacks = ["wss://my.omp.sh", "wss://backup.example"]
+    :ok = Macs.put(%{link: first, name: "Studio", public_key: key, fallbacks: fallbacks})
+    assert %{fallbacks: ^fallbacks, link: %Link{room_id: room}} = Macs.pairing(first.room_id)
+    assert room == first.room_id
+
+    # As an older Portal wrote it: no "fallbacks".
+    old = %{
+      "room" => second.room_id,
+      "name" => "Laptop",
+      "link" => Link.format(second),
+      "key" => Base.url_encode64(key, padding: false),
+      "paired" => 1
+    }
+
+    {:ok, json} = MobSecureStore.get("collab:macs")
+    :ok = MobSecureStore.put("collab:macs", JSON.encode!([old | JSON.decode!(json)]))
+
+    assert %{name: "Laptop", public_key: ^key, fallbacks: []} = Macs.pairing(second.room_id)
+    assert %{fallbacks: ^fallbacks} = Macs.pairing(first.room_id)
+  end
 end

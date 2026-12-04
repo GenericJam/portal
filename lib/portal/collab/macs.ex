@@ -5,9 +5,11 @@ defmodule Portal.Collab.Macs do
   room id, kept in the secure store (`MobSecureStore`, key
   `"collab:macs"`) because each holds the room's link, a secret.
 
-  A record is `%{"room", "name", "link", "key", "paired"}`: `link` in omp's
-  compact form (`Portal.Collab.Link.format/1`), `key` the public key that
-  signs the Mac's lists (base64url), `paired` when it was paired (ms).
+  A record is `%{"room", "name", "link", "key", "fallbacks", "paired"}`:
+  `link` in omp's compact form (`Portal.Collab.Link.format/1`), `key` the
+  public key that signs the Mac's lists (base64url), `fallbacks` the relays
+  the pairing code named for the same room (origins, `[]` when none, left
+  out of records from before them), `paired` when it was paired (ms).
 
   Changes run one at a time (a `:global` lock), like `Portal.Collab.Store`.
   A change is refused, not applied to an empty list, when the store can't be
@@ -42,13 +44,16 @@ defmodule Portal.Collab.Macs do
   #{@max}.
   """
   @spec put(Directory.pairing()) :: :ok | {:error, term()}
-  def put(%{link: %Link{room_id: room} = link, name: name, public_key: <<_::256>> = key})
+  def put(
+        %{link: %Link{room_id: room} = link, name: name, public_key: <<_::256>> = key} = pairing
+      )
       when is_binary(name) do
     record = %{
       "room" => room,
       "name" => name,
       "link" => Link.format(link),
       "key" => Base.url_encode64(key, padding: false),
+      "fallbacks" => Map.get(pairing, :fallbacks, []),
       "paired" => System.os_time(:millisecond)
     }
 
@@ -61,19 +66,29 @@ defmodule Portal.Collab.Macs do
 
   @doc """
   The pairing of the Mac whose room is `room`: its parsed directory room
-  link, name and public key. `nil` when it isn't paired (or its record
-  doesn't hold a valid one).
+  link, name, public key and fallback relays. `nil` when it isn't paired
+  (or its record doesn't hold a valid one). A record without valid
+  fallbacks has none.
   """
   @spec pairing(String.t()) :: Directory.pairing() | nil
   def pairing(room) do
-    with %{"link" => text, "name" => name, "key" => key} <- get(room),
+    with %{"link" => text, "name" => name, "key" => key} = record <- get(room),
          {:ok, %Link{} = link} <- Link.parse(text),
          {:ok, <<_::256>> = public_key} <- Base.url_decode64(key, padding: false) do
-      %{link: link, name: name, public_key: public_key}
+      %{link: link, name: name, public_key: public_key, fallbacks: fallbacks(record, link)}
     else
       _ -> nil
     end
   end
+
+  defp fallbacks(%{"fallbacks" => urls}, link) when is_list(urls) do
+    case Directory.fallbacks(urls, Link.relay(link)) do
+      {:ok, origins} -> origins
+      {:error, _} -> []
+    end
+  end
+
+  defp fallbacks(_record, _link), do: []
 
   defp change(fun) do
     :global.trans(

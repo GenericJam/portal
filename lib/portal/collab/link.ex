@@ -47,6 +47,45 @@ defmodule Portal.Collab.Link do
   def default_relay, do: @default_relay
 
   @doc """
+  Checks a relay URL (`mix portal.pair --relay` or `--fallback`, a pairing
+  code's fallback) and returns its origin in the form links use:
+  `wss://host[:port]`, or `ws://` for localhost only. `https://` reads as
+  `wss://`. Any host is accepted. A path, query, fragment or user part is
+  refused.
+  """
+  @spec relay_url(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def relay_url(text) when is_binary(text) do
+    with {:ok, %URI{path: path, query: nil, fragment: nil, userinfo: nil} = uri}
+         when path in [nil, "", "/"] <- URI.new(String.trim(text)),
+         {:ok, origin} <- origin(uri) do
+      {:ok, origin}
+    else
+      {:error, "A collab link must be wss:// (plain ws:// only for localhost)."} ->
+        {:error, "A relay must be wss:// (plain ws:// only for localhost): #{safe(text)}."}
+
+      _ ->
+        {:error, "A relay is wss://host or wss://host:port, not #{safe(text)}."}
+    end
+  end
+
+  # Shown back to the user, but not a long one.
+  defp safe(text), do: text |> String.trim() |> String.slice(0, 80) |> inspect()
+
+  @doc "The origin of the relay a link uses: `wss://host[:port]`, without the room."
+  @spec relay(t()) :: String.t()
+  def relay(%__MODULE__{ws_url: ws_url, room_id: room}),
+    do: String.replace_suffix(ws_url, "/r/" <> room, "")
+
+  @doc "The same room and key on another relay (an origin from `relay_url/1`)."
+  @spec on_relay(t(), String.t()) :: t()
+  def on_relay(%__MODULE__{room_id: room} = link, origin),
+    do: %{link | ws_url: "#{origin}/r/#{room}"}
+
+  @doc "A relay origin's host, for display (`my.omp.sh`)."
+  @spec origin_host(String.t()) :: String.t() | nil
+  def origin_host(origin) when is_binary(origin), do: URI.parse(origin).host
+
+  @doc """
   Parses any omp Collab link. `{:error, sentence}` explains a refusal in
   words a person can act on.
   """

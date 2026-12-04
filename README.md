@@ -40,9 +40,9 @@ mix portal.pair --new           # a new pairing: phones paired before stop seein
 mix portal.collab               # one QR per shared omp session, without pairing
 ```
 
-`mix portal.host` hosts a private room on omp's relay (`wss://my.omp.sh`),
-sealed with the pairing key. Each phone that asks gets a list signed with the
-Mac's Ed25519 key:
+`mix portal.host` hosts a private room on omp's relay (`wss://my.omp.sh`)
+unless you chose your own (below), sealed with the pairing key. Each phone that
+asks gets a list signed with the Mac's Ed25519 key:
 
 - the shared omp sessions (`omp collab list`) with their control links,
 - the 25 newest saved sessions that aren't shared, each marked when another omp
@@ -58,6 +58,52 @@ uses.
 
 The pairing code is a secret. Whoever holds it can open every shared session on
 that Mac with full control. If it leaks, run `mix portal.pair --new`.
+
+## Use your own relay
+
+omp users need nothing here. Portal uses omp's relay, `wss://my.omp.sh`, as omp
+does, and the phone needs no relay setting: it learns the relay from the
+pairing code.
+
+A relay of your own is for:
+
+- the coming support for agents other than omp, which need a Portal relay,
+- keeping the Mac's directory room on a relay you run,
+- a fallback: a second relay the phone moves to while the main one doesn't
+  work.
+
+The relay is [portal-relay](https://github.com/GenericJam/portal-relay)
+(`~/code/portal-relay`). It forwards sealed frames and never sees what is in
+them. Deploy it, then move this computer to it:
+
+```bash
+mix portal.pair --new --relay wss://relay.yourdomain
+```
+
+Another relay is a new room, so phones paired before must pair again.
+`PORTAL_RELAY` does the same as `--relay` (the flag wins over it).
+
+Fallback relays hold the same room with the same key. There are none unless
+you name them:
+
+```bash
+mix portal.pair --fallback wss://relay2.yourdomain   # repeatable, at most 3
+mix portal.pair --no-fallback                        # none
+```
+
+`PORTAL_RELAY_FALLBACK` (comma-separated) does the same as `--fallback`.
+`mix portal.host` keeps the room open on the main relay and on every fallback
+at once. The phone starts on the main relay. It moves to the next relay when
+the one it is on gives no list within 10 s or drops 3 times, and every 5
+minutes it tries the main relay again, moving back once that works. While on
+a fallback, the machine's row says `online · via <relay>`. Fallbacks keep the room:
+phones paired before still work on the main relay, and learn the fallbacks
+when they pair again. `mix portal.host --install` keeps `PORTAL_RELAY` and
+`PORTAL_RELAY_FALLBACK` in the launch agent.
+
+The relay only carries the Mac's directory room. Each omp session keeps the
+relay omp's `collab.relayUrl` names, and the phone joins it through the link
+the Mac lists.
 
 ## Notifications
 

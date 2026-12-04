@@ -181,15 +181,17 @@ defmodule Portal.MachinesScreen do
       UI.hstack([
         Parts.machine_label(m.name, online?, :emphasis),
         UI.push(),
-        UI.text(state_word(m.state), size: :meta, color: if(online?, do: :accent, else: :muted))
+        UI.text(state_word(m), size: :meta, color: if(online?, do: :accent, else: :muted))
       ]),
       UI.text(detail(m), size: :meta, color: :muted, padding_left: 16)
     ])
   end
 
-  defp state_word(:online), do: "online"
-  defp state_word(:connecting), do: "connecting…"
-  defp state_word(:offline), do: "offline"
+  # A machine reached through a fallback relay says which, in words.
+  defp state_word(%{state: :online, via: via}) when is_binary(via), do: "online · via #{via}"
+  defp state_word(%{state: :online}), do: "online"
+  defp state_word(%{state: :connecting}), do: "connecting…"
+  defp state_word(%{state: :offline}), do: "offline"
 
   defp detail(%{state: :online, error: error}) when is_binary(error), do: error
 

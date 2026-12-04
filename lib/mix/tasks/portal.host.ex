@@ -22,6 +22,7 @@ defmodule Mix.Tasks.Portal.Host do
   use Mix.Task
 
   alias Mix.Portal.Host
+  alias Portal.Collab.Link
 
   @label "com.genericjam.portal.host"
 
@@ -46,6 +47,7 @@ defmodule Mix.Tasks.Portal.Host do
 
   defp serve do
     config = config!()
+    relay_note(config)
     {:ok, _} = Application.ensure_all_started([:logger, :ssl, :websockex])
     _ = :public_key.cacerts_load()
     Process.flag(:trap_exit, true)
@@ -69,6 +71,19 @@ defmodule Mix.Tasks.Portal.Host do
 
       {:EXIT, ^host, reason} ->
         Mix.raise("The Mac directory stopped: #{describe(reason)}")
+    end
+  end
+
+  # The pairing decides the relay: the environment only makes the next
+  # pairing. A different one there is likely a forgotten mix portal.pair.
+  defp relay_note(config) do
+    with value when is_binary(value) <- System.get_env("PORTAL_RELAY"),
+         {:ok, relay} <- Link.relay_url(value),
+         current when current != relay <- Link.relay(config.link) do
+      Mix.shell().error(
+        "PORTAL_RELAY is #{relay}, but this Mac's pairing is on #{current}. " <>
+          "Run mix portal.pair to move it there (phones then pair again)."
+      )
     end
   end
 
@@ -120,8 +135,9 @@ defmodule Mix.Tasks.Portal.Host do
   @doc """
   The launch agent's environment: this shell's `PATH`, `MIX_ENV=dev`, and
   the config, omp and rex this run uses (`PORTAL_HOST_CONFIG`, resolved,
-  and `PORTAL_OMP`, `PORTAL_REX`, `PORTAL_PUSH_DIR` and `PORTAL_NOTIFY_DIR`
-  when set), so the run at login serves the same pairing.
+  and `PORTAL_OMP`, `PORTAL_REX`, `PORTAL_PUSH_DIR`, `PORTAL_NOTIFY_DIR`,
+  `PORTAL_RELAY` and `PORTAL_RELAY_FALLBACK` when set), so the run at
+  login serves the same pairing.
   """
   @spec agent_env() :: %{String.t() => String.t()}
   def agent_env do
@@ -131,7 +147,14 @@ defmodule Mix.Tasks.Portal.Host do
       "PORTAL_HOST_CONFIG" => Host.config_path()
     }
 
-    for name <- ["PORTAL_OMP", "PORTAL_REX", "PORTAL_PUSH_DIR", "PORTAL_NOTIFY_DIR"],
+    for name <- [
+          "PORTAL_OMP",
+          "PORTAL_REX",
+          "PORTAL_PUSH_DIR",
+          "PORTAL_NOTIFY_DIR",
+          "PORTAL_RELAY",
+          "PORTAL_RELAY_FALLBACK"
+        ],
         value = System.get_env(name),
         value != nil,
         into: env,

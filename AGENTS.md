@@ -41,7 +41,8 @@ picks up `deps/mob/usage-rules.md`.
 ## This app
 
 - Read `README.md` for what Portal does, and `design/portal-handoff/` (HANDOFF.md, specs, tokens) before changing a screen. Build screens from `Portal.UI` and `Portal.Theme`, not raw colours.
-- The Mac side is `mix portal.pair` and `mix portal.host` in this checkout (`lib/mix/`). The phone and the host talk through a sealed, signed directory room on omp's relay (`Portal.Collab.Directory`).
+- The Mac side is `mix portal.pair` and `mix portal.host` in this checkout (`lib/mix/`). The phone and the host talk through a sealed, signed directory room on a relay (`Portal.Collab.Directory`): omp's `wss://my.omp.sh` by default, or the user's own (`--relay`, `PORTAL_RELAY`).
+- A pairing may name fallback relays (`f=` in the code, `fallbacks` in `mac_host.json`): the same room and key on other relays. There are none by default. `Mix.Portal.Host` holds the room on every relay at once, one socket each, and a guest is `{relay index, peer}`, so a reply goes back on the relay it came in on. `Portal.Collab.MacDirectory` on the phone fails over to a fallback and probes the main relay to move back. omp session rooms keep omp's own relay: this applies only to the directory room. Never assume a relay host: show the one in the link.
 - Drive the running app over dist: `mix mob.connect --no-iex --no-restart --only <serial>`, then `scripts/rpc.sh '<elixir>'` (`n` is the device node).
 - After a BEAM-only `mix mob.deploy`, restart the app cold (`adb shell am force-stop com.genericjam.portal`, then launch it): the hot reload drops the secure store's static NIF and the next store read crashes.
 - A pairing code or Collab link is a secret: never print it in logs, tests or reports.

@@ -17,6 +17,10 @@ defmodule Portal.Machines do
   A directory client that crashes is started again after `:retry` ms
   (the machine shows offline meanwhile).
 
+  A machine reached through one of its fallback relays
+  (`Portal.Collab.MacDirectory`) names that relay's host in `via`, `nil`
+  on its main relay.
+
   It also runs the phone's notifications (`Portal.Notifications`). It asks
   for the permission once, when a machine is paired or a screen calls
   `prompt_notifications/0` while one is, and registers for push once it is
@@ -53,7 +57,8 @@ defmodule Portal.Machines do
           stopped: [Directory.stopped()],
           folders: [%{path: String.t(), used: integer() | nil}],
           new: [%{sid: String.t(), cwd: String.t() | nil, starting: boolean(), error: term()}],
-          seen: integer() | nil
+          seen: integer() | nil,
+          via: String.t() | nil
         }
 
   # ── API ──
@@ -311,6 +316,7 @@ defmodule Portal.Machines do
       folders: [],
       new: [],
       seen: nil,
+      via: nil,
       push: [],
       notices: nil
     }
@@ -319,7 +325,7 @@ defmodule Portal.Machines do
   defp connect(m, s) do
     {:ok, pid} = MacDirectory.start(m.pairing, self(), s.dir_opts)
     if s.token, do: send_token(pid, s.token)
-    %{m | dir: pid, ref: Process.monitor(pid), state: :connecting, reason: nil}
+    %{m | dir: pid, ref: Process.monitor(pid), state: :connecting, reason: nil, via: nil}
   end
 
   defp send_token(dir, %{platform: platform, token: token}),
@@ -386,6 +392,10 @@ defmodule Portal.Machines do
 
   defp update_machine(s, m, {:offline, reason}),
     do: put_in(s.machines[m.room], %{m | state: :offline, reason: reason})
+
+  # `via`: the fallback relay's host while the machine is reached there.
+  defp update_machine(s, m, {:relay, host, fallback?}),
+    do: put_in(s.machines[m.room], %{m | via: if(fallback?, do: host)})
 
   # The machine's first listing since the start: its notices are old.
   defp notify(_s, %{notices: nil} = m, notices), do: %{m | notices: Notifications.ids(notices)}

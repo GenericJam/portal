@@ -129,4 +129,36 @@ defmodule Portal.Collab.LinkTest do
                Portal.Links.handle("#{@room}.#{b64(<<1>>)}")
     end
   end
+
+  describe "relay_url/1" do
+    test "any wss host is a relay; ws only on localhost; the origin comes back" do
+      assert Link.relay_url("wss://relay.yourdomain") == {:ok, "wss://relay.yourdomain"}
+
+      assert Link.relay_url(" https://relay.yourdomain:8443/ ") ==
+               {:ok, "wss://relay.yourdomain:8443"}
+
+      assert Link.relay_url("wss://my.omp.sh:443") == {:ok, "wss://my.omp.sh"}
+      assert Link.relay_url("ws://localhost:4000") == {:ok, "ws://localhost:4000"}
+      assert Link.relay_url("ws://127.0.0.1:4000") == {:ok, "ws://127.0.0.1:4000"}
+
+      assert {:error, "A relay must be wss://" <> _} = Link.relay_url("ws://relay.yourdomain")
+
+      for bad <- [
+            "relay.yourdomain",
+            "wss://relay.yourdomain/r/room",
+            "wss://a@relay.x",
+            "ftp://x"
+          ],
+          do: assert({:error, "A relay is wss://host" <> _} = Link.relay_url(bad))
+    end
+
+    test "a link moves to another relay with the same room and key" do
+      {:ok, link} = Link.parse("relay.yourdomain/r/#{@room}.#{b64(@key)}")
+      assert Link.relay(link) == "wss://relay.yourdomain"
+
+      moved = Link.on_relay(link, "wss://my.omp.sh")
+      assert %Link{room_id: @room, key: @key, ws_url: "wss://my.omp.sh/r/" <> @room} = moved
+      assert Link.parse(Link.format(moved)) == {:ok, moved}
+    end
+  end
 end

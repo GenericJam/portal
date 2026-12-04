@@ -65,10 +65,13 @@ defmodule Portal.Collab.Directory do
   stopped it.
 
   The pairing code is `portal://mac?l=<directory room link>&n=<name>&p=
-  <public key>`. Whoever holds it can open every shared session on that Mac
-  with its tools: it is a secret, never logged. `check_words/2` are four
-  words both sides show, so a code from somewhere else doesn't pass for the
-  Mac's.
+  <public key>`, then `&f=<relay>` for each fallback relay (at most 3,
+  `Portal.Collab.Link.relay_url/1`): the same room and key on another
+  relay, which the phone uses while the main one doesn't work. A code
+  without `f` has none. Whoever holds the code can open every shared
+  session on that Mac with its tools: it is a secret, never logged.
+  `check_words/2` are four words both sides show, so a code from somewhere
+  else doesn't pass for the Mac's.
   """
 
   alias Portal.Collab.Link
@@ -83,6 +86,7 @@ defmodule Portal.Collab.Directory do
   @max_path 1_024
   @max_text 16_384
   @max_token 4_096
+  @max_fallbacks 3
   @max_notices 20
   @max_notice_id 64
   @max_notice_body 2_000
@@ -150,7 +154,12 @@ defmodule Portal.Collab.Directory do
 
   @type mac :: %{name: String.t(), room: String.t(), secret: binary()}
 
-  @type pairing :: %{link: Link.t(), name: String.t(), public_key: <<_::256>>}
+  @type pairing :: %{
+          link: Link.t(),
+          name: String.t(),
+          public_key: <<_::256>>,
+          fallbacks: [String.t()]
+        }
 
   @doc "The frame a phone sends to ask for the list."
   @spec list_frame() :: map()
@@ -465,16 +474,45 @@ defmodule Portal.Collab.Directory do
 
   @doc """
   The pairing code for the directory room `link` of the Mac `name`, whose
-  lists `public_key` signs.
+  lists `public_key` signs, with the `fallbacks` relays (origins from
+  `fallbacks/2`).
   """
-  @spec pair_link(Link.t(), String.t(), <<_::256>>) :: String.t()
-  def pair_link(%Link{write_token: nil} = link, name, <<_::256>> = public_key) do
+  @spec pair_link(Link.t(), String.t(), <<_::256>>, [String.t()]) :: String.t()
+  def pair_link(%Link{write_token: nil} = link, name, <<_::256>> = public_key, fallbacks \\ [])
+      when length(fallbacks) <= @max_fallbacks do
     "portal://mac?" <>
-      URI.encode_query(%{
-        "l" => Link.format(link),
-        "n" => name,
-        "p" => Base.url_encode64(public_key, padding: false)
-      })
+      URI.encode_query(
+        [
+          {"l", Link.format(link)},
+          {"n", name},
+          {"p", Base.url_encode64(public_key, padding: false)}
+        ] ++ Enum.map(fallbacks, &{"f", &1})
+      )
+  end
+
+  @doc """
+  The fallback relays of a room on `main` (an origin): each checked with
+  `Portal.Collab.Link.relay_url/1`, once each, without `main`, at most
+  #{@max_fallbacks}. `{:error, sentence}` for a bad one or too many.
+  """
+  @spec fallbacks([String.t()], String.t()) :: {:ok, [String.t()]} | {:error, String.t()}
+  def fallbacks(urls, main) when is_list(urls) do
+    checked =
+      Enum.reduce_while(urls, {:ok, []}, fn url, {:ok, acc} ->
+        case is_binary(url) && Link.relay_url(url) do
+          {:ok, origin} -> {:cont, {:ok, [origin | acc]}}
+          {:error, sentence} -> {:halt, {:error, sentence}}
+          false -> {:halt, {:error, "A relay is a wss:// URL."}}
+        end
+      end)
+
+    with {:ok, origins} <- checked do
+      origins = origins |> Enum.reverse() |> Enum.uniq() |> Enum.reject(&(&1 == main))
+
+      if length(origins) <= @max_fallbacks,
+        do: {:ok, origins},
+        else: {:error, "At most #{@max_fallbacks} fallback relays."}
+    end
   end
 
   @doc """
@@ -497,11 +535,15 @@ defmodule Portal.Collab.Directory do
   """
   @spec from_text(String.t()) :: {:ok, pairing()} | {:error, String.t()} | :not_mac
   def from_text(text) when is_binary(text) do
-    case Portal.Links.params(String.trim(text), "mac") do
+    text = String.trim(text)
+
+    case Portal.Links.params(text, "mac") do
       {:ok, %{"l" => inner, "p" => p} = params} ->
         with {:ok, %Link{write_token: nil} = link} <- Link.parse(inner),
-             {:ok, <<_::256>> = public_key} <- Base.url_decode64(p, padding: false) do
-          {:ok, %{link: link, name: name(params["n"]), public_key: public_key}}
+             {:ok, <<_::256>> = public_key} <- Base.url_decode64(p, padding: false),
+             {:ok, fallbacks} <- fallbacks(repeated(text, "f"), Link.relay(link)) do
+          {:ok,
+           %{link: link, name: name(params["n"]), public_key: public_key, fallbacks: fallbacks}}
         else
           _ -> {:error, "That Mac pairing code is damaged: show it again."}
         end
@@ -512,5 +554,10 @@ defmodule Portal.Collab.Directory do
       :error ->
         :not_mac
     end
+  end
+
+  # Every value of a query parameter that may repeat, in order.
+  defp repeated(text, name) do
+    for {^name, value} <- URI.query_decoder(URI.parse(text).query || ""), do: value
   end
 end

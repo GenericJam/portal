@@ -2,6 +2,7 @@ defmodule Portal.Collab.DirectoryTest do
   use ExUnit.Case, async: true
 
   alias Portal.Collab.Directory
+  alias Portal.Collab.Link
 
   setup do
     link = Directory.new_room("wss://relay.example")
@@ -306,5 +307,55 @@ defmodule Portal.Collab.DirectoryTest do
              "virtual",
              "rubber"
            ]
+  end
+
+  describe "fallback relays in the pairing code" do
+    test "a code without f has none; with f the same room and key on each", %{
+      link: link,
+      public: public
+    } do
+      assert {:ok, %{link: ^link, public_key: ^public, fallbacks: []}} =
+               link |> Directory.pair_link("Studio", public) |> Directory.from_text()
+
+      code =
+        Directory.pair_link(link, "Studio", public, ["wss://my.omp.sh", "ws://localhost:4000"])
+
+      assert [_, _] = Regex.scan(~r/[?&]f=/, code)
+
+      assert {:ok, %{link: ^link, name: "Studio", fallbacks: fallbacks}} =
+               Directory.from_text(code)
+
+      assert fallbacks == ["wss://my.omp.sh", "ws://localhost:4000"]
+    end
+
+    test "a code from before fallbacks still pairs", %{link: link, public: public} do
+      old =
+        "portal://mac?" <>
+          URI.encode_query(%{
+            "l" => Link.format(link),
+            "n" => "Studio",
+            "p" => Base.url_encode64(public, padding: false)
+          })
+
+      assert {:ok, %{link: ^link, fallbacks: []}} = Directory.from_text(old)
+    end
+
+    test "a bad fallback, a plain ws:// one off localhost or more than 3 is damaged", %{
+      link: link,
+      public: public
+    } do
+      code = Directory.pair_link(link, "Studio", public)
+      damaged = {:error, "That Mac pairing code is damaged: show it again."}
+
+      assert Directory.from_text(code <> "&f=ws%3A%2F%2Fevil.example") == damaged
+      assert Directory.from_text(code <> "&f=not-a-relay") == damaged
+
+      four = Enum.map_join(1..4, fn n -> "&f=wss%3A%2F%2Fr#{n}.example" end)
+      assert Directory.from_text(code <> four) == damaged
+
+      # The main relay again, or the same one twice, counts once and not at all.
+      again = "&f=wss%3A%2F%2Frelay.example&f=wss%3A%2F%2Fr1.example&f=wss%3A%2F%2Fr1.example"
+      assert {:ok, %{fallbacks: ["wss://r1.example"]}} = Directory.from_text(code <> again)
+    end
   end
 end

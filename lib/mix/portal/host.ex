@@ -1,15 +1,27 @@
 defmodule Mix.Portal.Host do
   @moduledoc """
   The Mac directory host (`mix portal.host`): hosts this Mac's directory
-  room (`Portal.Collab.Directory`) on the omp Collab relay and publishes
-  the Mac's shared omp sessions, with their control links, to the paired
+  room (`Portal.Collab.Directory`) on a Collab relay and publishes the
+  Mac's shared omp sessions, with their control links, to the paired
   phones.
 
   The room is in the config file, `~/.config/portal/mac_host.json`
   (`$PORTAL_HOST_CONFIG` overrides it), written by `mix portal.pair`:
-  `{"v": 1, "link": <room link>, "name": <Mac name>}`, readable by this user
-  only. It holds the room key: whoever reads it can open every shared
-  session on this Mac.
+  `{"v": 2, "link": <room link>, "name": <Mac name>, "secret": <signing
+  key>, "fallbacks": [<relay>]}`, readable by this user only. It holds the
+  room key: whoever reads it can open every shared session on this Mac. A
+  file from before fallbacks (`"v": 1`) has none.
+
+  The room's relay is the link's (`wss://my.omp.sh` unless the pairing
+  chose another). The `fallbacks` are other relays that hold the same room
+  with the same key, for phones that can't reach the main one. The host
+  keeps the room open on the main relay and on every fallback at once,
+  each with its own socket and reconnects, so a relay that is down holds up
+  none of the others. It logs a relay's outage once, and when it is back.
+  A guest is `{relay, peer}`: a reply to a phone's `list` goes back on the
+  relay it came in on, and a changed list goes to every relay with a phone
+  on it. A relay that refuses the room for good (it is full) is left out.
+  The host stops only when every relay refused it.
 
   The server publishes the list when a phone asks for it (a `list` frame),
   then, while at least one phone is in the room, asks omp again every 3 s
@@ -75,11 +87,13 @@ defmodule Mix.Portal.Host do
   alias Portal.Collab.Link
   alias Portal.Collab.Socket
 
-  @v 1
+  @v 2
   @poll_ms 3_000
   @watch_ms 5_000
   @min_refresh_ms 1_000
   @max_guests 32
+  # A relay socket that crashed starts again after this.
+  @reopen_ms 5_000
   @max_stopped 25
   @max_folders 12
   @max_new 8
@@ -95,7 +109,8 @@ defmodule Mix.Portal.Host do
           link: Link.t(),
           name: String.t(),
           public_key: <<_::256>>,
-          secret: binary()
+          secret: binary(),
+          fallbacks: [String.t()]
         }
 
   # ── config ──
@@ -120,16 +135,28 @@ defmodule Mix.Portal.Host do
   end
 
   defp parse_config(text, path) do
-    with {:ok, %{"v" => @v, "link" => l, "name" => name, "secret" => s}}
-         when is_binary(l) and is_binary(name) and is_binary(s) <- JSON.decode(text),
+    with {:ok, %{"v" => v, "link" => l, "name" => name, "secret" => s} = json}
+         when v in [1, @v] and is_binary(l) and is_binary(name) and is_binary(s) <-
+           JSON.decode(text),
          {:ok, %Link{write_token: nil} = link} <- Link.parse(l),
-         {:ok, <<_::256>> = secret} <- Base.url_decode64(s, padding: false) do
+         {:ok, <<_::256>> = secret} <- Base.url_decode64(s, padding: false),
+         {:ok, fallbacks} <- stored_fallbacks(json, link) do
       {public_key, ^secret} = :crypto.generate_key(:eddsa, :ed25519, secret)
-      {:ok, %{link: link, name: name, public_key: public_key, secret: secret}}
+
+      {:ok,
+       %{link: link, name: name, public_key: public_key, secret: secret, fallbacks: fallbacks}}
     else
       _ -> {:error, "#{path} is damaged. Run mix portal.pair --new to make a new one."}
     end
   end
+
+  # A file from before fallbacks (v1) has none.
+  defp stored_fallbacks(%{"v" => 1}, _link), do: {:ok, []}
+
+  defp stored_fallbacks(%{"fallbacks" => urls}, link) when is_list(urls),
+    do: Directory.fallbacks(urls, Link.relay(link))
+
+  defp stored_fallbacks(_json, _link), do: :error
 
   @doc """
   Makes sure there is a config, and returns it. Creates one when there is
@@ -137,30 +164,80 @@ defmodule Mix.Portal.Host do
 
     * `new: true`: a new room, so phones paired before stop seeing this Mac;
     * `name:` the Mac's name on the phone (default: its computer name);
-    * `relay:` the relay URL (default `Portal.Collab.Link.default_relay/0`).
-      Another relay than the config's means a new room.
+    * `relay:` the relay URL, else `$PORTAL_RELAY`, else the config's, else
+      `Portal.Collab.Link.default_relay/0`. Another relay than the
+      config's means a new room;
+    * `fallbacks:` the fallback relay URLs (`[]` for none), else
+      `$PORTAL_RELAY_FALLBACK` (comma-separated), else the config's, else
+      none. They hold the same room: changing them keeps it.
+
+  Every relay is checked with `Portal.Collab.Link.relay_url/1`.
   """
   @spec ensure_config(keyword()) :: {:ok, config()} | {:error, String.t()}
   def ensure_config(opts \\ []) do
-    case {load_config(), opts[:new] == true} do
-      {{:error, sentence}, false} when is_binary(sentence) ->
-        {:error, sentence}
+    with {:ok, relay} <- relay_option(opts[:relay] || env("PORTAL_RELAY")) do
+      fallbacks = opts[:fallbacks] || env_list("PORTAL_RELAY_FALLBACK")
 
-      {{:ok, config}, new?} ->
-        updated = config |> move(opts[:relay], new?) |> rename(opts[:name])
-        if updated == config, do: {:ok, config}, else: write_config(updated)
+      case {load_config(), opts[:new] == true} do
+        {{:error, sentence}, false} when is_binary(sentence) ->
+          {:error, sentence}
 
-      _missing_or_damaged ->
-        link = Directory.new_room(opts[:relay] || Link.default_relay())
-        {public_key, secret} = Directory.new_keys()
-        config = %{link: link, name: default_name(), public_key: public_key, secret: secret}
-        write_config(rename(config, opts[:name]))
+        {{:ok, config}, new?} ->
+          moved = move(config, relay, new?)
+          update_config(config, moved, fallbacks || config.fallbacks, opts[:name])
+
+        _missing_or_damaged ->
+          create_config(relay || Link.default_relay(), fallbacks || [], opts[:name])
+      end
+    end
+  end
+
+  defp update_config(config, moved, fallbacks, name) do
+    with {:ok, updated} <- set_fallbacks(moved, fallbacks) do
+      updated = rename(updated, name)
+      if updated == config, do: {:ok, config}, else: write_config(updated)
+    end
+  end
+
+  defp create_config(relay, fallbacks, name) do
+    {public_key, secret} = Directory.new_keys()
+
+    config = %{
+      link: Directory.new_room(relay),
+      name: default_name(),
+      public_key: public_key,
+      secret: secret,
+      fallbacks: []
+    }
+
+    with {:ok, config} <- set_fallbacks(config, fallbacks), do: write_config(rename(config, name))
+  end
+
+  defp relay_option(nil), do: {:ok, nil}
+  defp relay_option(url), do: Link.relay_url(url)
+
+  defp set_fallbacks(config, urls) do
+    with {:ok, fallbacks} <- Directory.fallbacks(urls, Link.relay(config.link)),
+         do: {:ok, %{config | fallbacks: fallbacks}}
+  end
+
+  defp env(name) do
+    case System.get_env(name) do
+      nil -> nil
+      value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+    end
+  end
+
+  defp env_list(name) do
+    case env(name) do
+      nil -> nil
+      value -> value |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
     end
   end
 
   # A new room and signing key when asked, or a new room on another relay.
   defp move(config, relay, new?) do
-    current = relay(config.link)
+    current = Link.relay(config.link)
 
     cond do
       new? ->
@@ -185,9 +262,6 @@ defmodule Mix.Portal.Host do
 
   defp rename(config, nil), do: config
 
-  defp relay(%Link{ws_url: ws_url, room_id: room}),
-    do: String.replace_suffix(ws_url, "/r/" <> room, "")
-
   # Written to a file made private before the key is in it, then moved over
   # the old one.
   defp write_config(config) do
@@ -199,7 +273,8 @@ defmodule Mix.Portal.Host do
         v: @v,
         link: Link.format(config.link),
         name: config.name,
-        secret: Base.url_encode64(config.secret, padding: false)
+        secret: Base.url_encode64(config.secret, padding: false),
+        fallbacks: config.fallbacks
       })
 
     with :ok <- private_dir(Path.dirname(path)),
@@ -263,8 +338,9 @@ defmodule Mix.Portal.Host do
 
   A host that loaded its config itself (no `config:`) reads it again every
   `watch_ms:` (5 s): after `mix portal.pair --new` it moves to the new
-  room, so the old pairing code stops working at once, and it stops when the
-  config is gone.
+  room, so the old pairing code stops working at once, after a change of
+  fallbacks it opens the room on the new set, and it stops when the config
+  is gone. A `config:` without `fallbacks` has none.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts)
@@ -274,7 +350,7 @@ defmodule Mix.Portal.Host do
     Process.flag(:trap_exit, true)
 
     with {:ok, config} <- config(opts),
-         {:ok, socket} <- connect(config) do
+         {:ok, relays} <- connect(config) do
       watch_ms = if Keyword.has_key?(opts, :config), do: nil, else: opts[:watch_ms] || @watch_ms
 
       routes = Push.start()
@@ -284,17 +360,22 @@ defmodule Mix.Portal.Host do
       {:ok,
        watch(%{
          config: config,
-         socket: socket,
+         # Index => %{host, url, socket, down, refused}: 0 is the main
+         # relay, then the fallbacks. `down` while it reconnects, `refused`
+         # the reason it refused the room for good.
+         relays: relays,
          poll_ms: Keyword.get(opts, :poll_ms, @poll_ms),
          overlay: opts[:overlay] || Path.join(Path.dirname(config_path()), "omp-collab.yml"),
          start_ms: Keyword.get(opts, :start_ms, @start_ms),
          watch_ms: watch_ms,
+         # {relay index, peer}
          guests: MapSet.new(),
          timer: nil,
          last: nil,
          refreshed: 0,
          # The list last sent (`last`), what it listed (`seen`), when (`sent`,
-         # monotonic ms), and a timer to send it again (`pending`).
+         # monotonic ms), and a timer to send it again to some relays
+         # (`pending`).
          seen: nil,
          sent: nil,
          pending: nil,
@@ -340,10 +421,42 @@ defmodule Mix.Portal.Host do
     end
   end
 
+  # A socket per relay, each with its own reconnects: a relay that is down
+  # holds up none of the others.
   defp connect(config) do
-    Logger.info("Mac directory: connecting to #{Link.relay_host(config.link)}")
-    Socket.start_link(config.link.ws_url, config.link.key, self(), role: :host)
+    fallbacks = Map.get(config, :fallbacks, [])
+    urls = [config.link.ws_url | Enum.map(fallbacks, &Link.on_relay(config.link, &1).ws_url)]
+
+    urls
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, %{}}, fn {url, i}, {:ok, relays} ->
+      relay = %{host: URI.parse(url).host, url: url, socket: nil, down: false, refused: nil}
+      Logger.info("Mac directory: connecting to #{label(relay, i)}")
+
+      case open(relay, config) do
+        {:ok, socket} ->
+          {:cont, {:ok, Map.put(relays, i, %{relay | socket: socket})}}
+
+        {:error, reason} ->
+          close_all(relays)
+          {:halt, {:error, reason}}
+      end
+    end)
   end
+
+  defp open(relay, config),
+    do: Socket.start_link(relay.url, config.link.key, self(), role: :host)
+
+  defp close_all(relays) do
+    for {_i, %{socket: socket}} <- relays, socket != nil, do: Socket.close(socket)
+    :ok
+  end
+
+  defp label(%{host: host}, 0), do: host
+  defp label(%{host: host}, _fallback), do: "#{host} (fallback)"
+
+  defp relay_index(s, socket),
+    do: Enum.find_value(s.relays, fn {i, r} -> if r.socket == socket, do: i end)
 
   defp watch(%{watch_ms: nil} = s), do: s
 
@@ -354,29 +467,44 @@ defmodule Mix.Portal.Host do
 
   defp config(opts) do
     case Keyword.fetch(opts, :config) do
-      {:ok, config} -> {:ok, config}
+      {:ok, config} -> {:ok, Map.put_new(config, :fallbacks, [])}
       :error -> load_config()
     end
   end
 
   # The room key is in the config, the cached links and the last frame; the
-  # signing key in the config. `seen` is a digest only.
+  # signing key in the config; room ids in the relays' URLs. `seen` is a
+  # digest only.
   @impl true
   def format_status(status) do
     Map.update(status, :state, nil, fn s ->
       config = %{s.config | link: :redacted, secret: :redacted}
-      %{s | config: config, links: :redacted, last: :redacted, tokens: :redacted}
+      relays = Map.new(s.relays, fn {i, r} -> {i, %{r | url: :redacted}} end)
+
+      %{
+        s
+        | config: config,
+          relays: relays,
+          links: :redacted,
+          last: :redacted,
+          tokens: :redacted
+      }
     end)
   end
 
   @impl true
-  def handle_info({:collab_socket, socket, msg}, %{socket: socket} = s), do: on_socket(msg, s)
+  def handle_info({:collab_socket, socket, msg}, s) do
+    case relay_index(s, socket) do
+      nil -> {:noreply, s}
+      i -> on_socket(i, msg, s)
+    end
+  end
 
   # Only the resend still due: one superseded or from before a reconnect is
   # ignored.
-  def handle_info({:send_last, tag}, %{pending: {_tref, tag}, last: last, socket: socket} = s)
-      when last != nil and socket != nil,
-      do: {:noreply, send_last(s)}
+  def handle_info({:send_last, tag}, %{pending: {_tref, tag, to}, last: last} = s)
+      when last != nil,
+      do: {:noreply, send_last(s, to)}
 
   def handle_info({:send_last, _tag}, s), do: {:noreply, s}
 
@@ -384,7 +512,7 @@ defmodule Mix.Portal.Host do
     s = %{s | timer: nil}
 
     cond do
-      MapSet.size(s.guests) > 0 -> {:noreply, s |> refresh(false) |> schedule()}
+      MapSet.size(s.guests) > 0 -> {:noreply, s |> refresh(nil) |> schedule()}
       pushing?(s) -> {:noreply, s |> look() |> schedule()}
       true -> {:noreply, s}
     end
@@ -392,20 +520,24 @@ defmodule Mix.Portal.Host do
 
   def handle_info(:watch, s) do
     case load_config() do
-      {:ok, %{link: link} = config} when link == s.config.link ->
+      {:ok, %{link: link, fallbacks: fallbacks} = config}
+      when link == s.config.link and fallbacks == s.config.fallbacks ->
         # A new name only: the next poll sees a changed list and sends it.
         {:noreply, watch(%{s | config: config})}
 
       {:ok, config} ->
-        Logger.info("Mac directory: the pairing changed, moving to its new room")
-        Socket.close(s.socket)
+        if config.link == s.config.link,
+          do: Logger.info("Mac directory: the fallback relays changed, reconnecting"),
+          else: Logger.info("Mac directory: the pairing changed, moving to its new room")
+
+        close_all(s.relays)
 
         s =
-          %{cancel(s) | config: config, socket: nil, guests: MapSet.new(), last: nil, seen: nil}
+          %{cancel(s) | config: config, relays: %{}, guests: MapSet.new(), last: nil, seen: nil}
           |> drop_pending()
 
         case connect(config) do
-          {:ok, socket} -> {:noreply, watch(resume_polling(%{s | socket: socket}))}
+          {:ok, relays} -> {:noreply, watch(resume_polling(%{s | relays: relays}))}
           {:error, reason} -> {:stop, {:shutdown, inspect(reason)}, s}
         end
 
@@ -419,8 +551,39 @@ defmodule Mix.Portal.Host do
     end
   end
 
-  def handle_info({:EXIT, socket, _reason}, %{socket: socket} = s),
-    do: {:stop, {:shutdown, "the connection stopped"}, %{s | socket: nil}}
+  # A socket that stopped: after a refusal for good its relay is left out,
+  # else (a crash) it starts again soon.
+  def handle_info({:EXIT, socket, _reason}, s) do
+    case relay_index(s, socket) do
+      nil ->
+        {:noreply, s}
+
+      i ->
+        s = drop_guests(put_in(s.relays[i].socket, nil), i)
+
+        if s.relays[i].refused == nil do
+          Logger.warning("Mac directory: the connection to #{label(s.relays[i], i)} stopped")
+          Process.send_after(self(), {:reopen, i}, @reopen_ms)
+        end
+
+        {:noreply, s}
+    end
+  end
+
+  # Only for a relay still without a socket: a reopen from before a move to
+  # a new room finds a socket there, or no such relay.
+  def handle_info({:reopen, i}, s) do
+    case s.relays[i] do
+      %{socket: nil, refused: nil} = relay ->
+        case open(relay, s.config) do
+          {:ok, socket} -> {:noreply, put_in(s.relays[i].socket, socket)}
+          {:error, reason} -> {:stop, {:shutdown, inspect(reason)}, s}
+        end
+
+      _ ->
+        {:noreply, s}
+    end
+  end
 
   def handle_info({:pushed, room, entry, result}, s),
     do: {:noreply, pushed(s, room, entry, result)}
@@ -428,24 +591,25 @@ defmodule Mix.Portal.Host do
   def handle_info(_msg, s), do: {:noreply, s}
 
   @impl true
-  def terminate(_reason, s) do
-    if s.socket, do: Socket.close(s.socket)
-    :ok
-  end
+  def terminate(_reason, s), do: close_all(s.relays)
 
-  defp on_socket(:open, s) do
-    Logger.info("Mac directory: connected to #{Link.relay_host(s.config.link)} as host")
-    s = %{cancel(s) | guests: MapSet.new(), last: nil, seen: nil} |> drop_pending()
-    {:noreply, resume_polling(s)}
+  defp on_socket(i, :open, s) do
+    relay = s.relays[i]
+
+    if relay.down,
+      do: Logger.info("Mac directory: #{label(relay, i)} is back"),
+      else: Logger.info("Mac directory: connected to #{label(relay, i)} as host")
+
+    {:noreply, drop_guests(put_in(s.relays[i].down, false), i)}
   end
 
   # A guest counts once a frame from it opened with the room key: anyone can
   # join the room at the relay, but only a paired phone keeps omp asked. The
   # relay names the guests, so at most #{@max_guests} count.
-  defp on_socket({:control, %{"t" => "peer-joined"}}, s), do: {:noreply, s}
+  defp on_socket(_i, {:control, %{"t" => "peer-joined"}}, s), do: {:noreply, s}
 
-  defp on_socket({:control, %{"t" => "peer-left", "peer" => peer}}, s) do
-    guests = MapSet.delete(s.guests, peer)
+  defp on_socket(i, {:control, %{"t" => "peer-left", "peer" => peer}}, s) do
+    guests = MapSet.delete(s.guests, {i, peer})
 
     if MapSet.size(s.guests) == 1 and guests == MapSet.new(),
       do: Logger.info("Mac directory: no phone connected")
@@ -453,52 +617,75 @@ defmodule Mix.Portal.Host do
     {:noreply, %{s | guests: guests}}
   end
 
-  defp on_socket({:frame, frame, peer}, s) do
+  defp on_socket(i, {:frame, frame, peer}, s) do
     cond do
       Directory.list?(frame) ->
-        {:noreply, s |> guest(peer) |> asked() |> schedule()}
+        {:noreply, s |> guest({i, peer}) |> asked(i) |> schedule()}
 
       match?({:ok, _sid}, Directory.resume_sid(frame)) ->
         {:ok, sid} = Directory.resume_sid(frame)
-        {:noreply, s |> guest(peer) |> resume(sid) |> refresh(true) |> schedule()}
+        {:noreply, s |> guest({i, peer}) |> resume(sid) |> refresh(i) |> schedule()}
 
       match?({:ok, _request}, Directory.new_request(frame)) ->
         {:ok, request} = Directory.new_request(frame)
-        {:noreply, s |> guest(peer) |> new_session(request) |> refresh(true) |> schedule()}
+        {:noreply, s |> guest({i, peer}) |> new_session(request) |> refresh(i) |> schedule()}
 
       match?({:ok, _push}, Directory.push_request(frame)) ->
         {:ok, %{platform: platform, token: token}} = Directory.push_request(frame)
-        {:noreply, s |> guest(peer) |> put_token(platform, token) |> schedule()}
+        {:noreply, s |> guest({i, peer}) |> put_token(platform, token) |> schedule()}
 
       true ->
         {:noreply, s}
     end
   end
 
-  defp on_socket({:closed, reason, true}, s) do
-    Logger.warning("Mac directory: #{reason}, reconnecting")
-    {:noreply, resume_polling(%{cancel(s) | guests: MapSet.new()})}
+  # Logged once per outage: the socket keeps trying with growing waits.
+  defp on_socket(i, {:closed, reason, true}, s) do
+    relay = s.relays[i]
+
+    unless relay.down,
+      do: Logger.warning("Mac directory: #{label(relay, i)}: #{reason}, reconnecting")
+
+    {:noreply, drop_guests(put_in(s.relays[i].down, true), i)}
   end
 
-  # The relay refused the room for good (it is full): restarting wouldn't
-  # help, so the stop says so (`mix portal.host` exits 0 then).
-  defp on_socket({:closed, reason, false}, s), do: stop_refused(s, reason)
+  # The relay refused the room for good (it is full): it is left out. When
+  # every relay did, restarting wouldn't help, so the stop says so (`mix
+  # portal.host` exits 0 then).
+  defp on_socket(i, {:closed, reason, false}, s) do
+    s = drop_guests(put_in(s.relays[i].refused, reason), i)
 
-  defp on_socket(_msg, s), do: {:noreply, s}
+    if Enum.all?(s.relays, fn {_i, r} -> r.refused != nil end) do
+      stop_refused(s, reason)
+    else
+      Logger.error("Mac directory: #{label(s.relays[i], i)}: #{reason}")
+      {:noreply, s}
+    end
+  end
+
+  defp on_socket(_i, _msg, s), do: {:noreply, s}
 
   defp stop_refused(s, reason) do
     Logger.error("Mac directory: #{reason}")
     {:stop, {:shutdown, {:refused, reason}}, s}
   end
 
+  # A relay's guests are gone once it dropped or reconnected. With none left
+  # anywhere, omp is asked only for pushes.
+  defp drop_guests(s, i) do
+    guests = MapSet.reject(s.guests, &match?({^i, _peer}, &1))
+    s = %{s | guests: guests}
+    if guests == MapSet.new(), do: s |> cancel() |> resume_polling(), else: s
+  end
+
   # The first phone in the room drops the slower push-only poll, so the
   # next one comes at the phone's cadence.
-  defp guest(s, peer) do
+  defp guest(s, guest) do
     first? = s.guests == MapSet.new()
     if first?, do: Logger.info("Mac directory: a phone connected")
 
     guests =
-      if MapSet.size(s.guests) < @max_guests, do: MapSet.put(s.guests, peer), else: s.guests
+      if MapSet.size(s.guests) < @max_guests, do: MapSet.put(s.guests, guest), else: s.guests
 
     s = if first?, do: cancel(s), else: s
     %{s | guests: guests}
@@ -594,48 +781,63 @@ defmodule Mix.Portal.Host do
     %{s | failed: Map.put(s.failed, sid, sentence)}
   end
 
-  # A phone asked. Asks less than a second after the last look at omp (a
-  # relay can replay a `list` frame) get the last list again, at most once a
-  # second, without asking omp.
-  defp asked(%{last: last, refreshed: at} = s) when last != nil do
+  # A phone on relay `i` asked. Asks less than a second after the last look
+  # at omp (a relay can replay a `list` frame) get the last list again, at
+  # most once a second, without asking omp.
+  defp asked(%{last: last, refreshed: at} = s, i) when last != nil do
     if System.monotonic_time(:millisecond) - at < @min_refresh_ms,
-      do: send_soon(s),
-      else: refresh(s, true)
+      do: send_soon(s, i),
+      else: refresh(s, i)
   end
 
-  defp asked(s), do: refresh(s, true)
+  defp asked(s, i), do: refresh(s, i)
 
-  defp send_soon(%{pending: pending} = s) when pending != nil, do: s
+  # The relays a resend is due on grow until it is sent.
+  defp send_soon(%{pending: {tref, tag, to}} = s, i),
+    do: %{s | pending: {tref, tag, MapSet.put(to, i)}}
 
-  defp send_soon(s) do
+  defp send_soon(s, i) do
     wait =
       if s.sent, do: @min_refresh_ms - (System.monotonic_time(:millisecond) - s.sent), else: 0
 
     if wait <= 0 do
-      send_last(s)
+      send_last(s, MapSet.new([i]))
     else
       tag = make_ref()
-      %{s | pending: {Process.send_after(self(), {:send_last, tag}, wait), tag}}
+      %{s | pending: {Process.send_after(self(), {:send_last, tag}, wait), tag, MapSet.new([i])}}
     end
   end
 
-  defp send_last(s) do
-    Socket.send_frame(s.socket, s.last)
+  # Sends the last list on the relays `to`, and on those a resend was due
+  # on. A relay without a socket (it refused the room) gets nothing.
+  defp send_last(s, to) do
+    to =
+      case s.pending do
+        {_tref, _tag, due} -> MapSet.union(to, due)
+        nil -> to
+      end
+
+    for {i, %{socket: socket}} <- s.relays,
+        socket != nil,
+        MapSet.member?(to, i),
+        do: Socket.send_frame(socket, s.last)
+
     drop_pending(%{s | sent: System.monotonic_time(:millisecond)})
   end
 
-  defp drop_pending(%{pending: {tref, _tag}} = s) do
+  defp drop_pending(%{pending: {tref, _tag, _to}} = s) do
     Process.cancel_timer(tref)
     %{s | pending: nil}
   end
 
   defp drop_pending(s), do: s
 
-  # Publishes the list when a phone asked (`asked?`), or when it changed
-  # since the last one sent on this connection. Each list is signed with a
-  # time that never goes back while this host runs, even when the clock does
-  # (the phone drops a list older than the last one it took).
-  defp refresh(s, asked?) do
+  # Publishes the list to the relay `asker` when a phone there asked (nil
+  # when none did), and to every relay with a phone when it changed since
+  # the last one sent. Each list is signed with a time that never goes back
+  # while this host runs, even when the clock does (the phone drops a list
+  # older than the last one it took).
+  defp refresh(s, asker) do
     {pairs, s} = fetch(s)
     links = Enum.map(pairs, fn {host, link} -> {host, Link.format(link)} end)
     new = new_list(s)
@@ -645,16 +847,24 @@ defmodule Mix.Portal.Host do
 
     seen = :crypto.hash(:sha256, :erlang.term_to_binary(content, [:deterministic]))
     s = %{s | refreshed: System.monotonic_time(:millisecond)}
+    changed? = s.seen != nil and seen != s.seen
 
-    if asked? or (s.seen != nil and seen != s.seen) do
+    if asker != nil or changed? do
       at = max(System.os_time(:millisecond), (s.at || 0) + 1)
       mac = %{name: s.config.name, room: s.config.link.room_id, secret: s.config.secret}
       extra = [stopped: s.stopped, folders: s.folders, new: new, push: s.push, notices: s.notices]
       frame = Directory.sessions_frame(mac, pairs, s.omp_error, at, extra)
-      send_last(%{s | last: frame, seen: seen, at: at})
+      send_last(%{s | last: frame, seen: seen, at: at}, targets(s, changed?, asker))
     else
       s
     end
+  end
+
+  # A changed list goes to every relay with a phone, and an asked one to the
+  # relay the phone asked on.
+  defp targets(s, changed?, asker) do
+    to = if changed?, do: MapSet.new(s.guests, &elem(&1, 0)), else: MapSet.new()
+    if asker, do: MapSet.put(to, asker), else: to
   end
 
   defp fetch(s) do
