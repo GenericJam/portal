@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The notification accent: the design's accent (tokens/portal.json). -->
+    <color name="notification_accent">#7CC4D6</color>
+</resources>
