@@ -13,10 +13,12 @@ defmodule Portal.Collab.Directory do
       saved session `id` (one of the list's `stopped`) on the Mac, so it
       shares itself and joins `sessions`;
     * guest → host: `%{"t" => "new", "v" => 1, "sid" => id, "cwd" => path,
-      "text" => first message or ""}`: start a new omp session under the id
-      `id` the phone made (a lowercase UUID), in the folder `path` (one of
-      the list's `folders`), with `text` as its first message. It is in the
-      list's `new` while it starts, then in `sessions` with that `sid`;
+      "text" => first message or "", "agent" => agent}`: start a new session
+      of `agent` (one of the list's `agents`; absent means `"omp"`) under
+      the id `id` the phone made (a lowercase UUID), in the folder `path`
+      (one of the list's `folders`), with `text` as its first message. It
+      is in the list's `new` while it starts, then in `sessions` with that
+      `sid`;
     * guest → host: `%{"t" => "push", "v" => 1, "platform" => "android" |
       "ios", "token" => token}`: the phone's push token (FCM or APNs), so
       the Mac can notify it while Portal is closed. A secret too: never
@@ -26,8 +28,14 @@ defmodule Portal.Collab.Directory do
       whenever the sessions change. `body` is `%{"name" => mac, "room" =>
       room, "at" => ms, "sessions" => [session], "stopped" => [stopped],
       "folders" => [folder], "new" => [new], "push" => [platform],
-      "notices" => [notice], "error" => sentence | nil}` as JSON. `error`
-      says why the list is empty when the Mac couldn't ask omp.
+      "notices" => [notice], "agents" => [agent], "error" => sentence |
+      nil}` as JSON. `error` says why the list is empty when the Mac
+      couldn't ask omp.
+
+  An agent is the coding agent a session runs in, `"omp"` or `"pi"`: a
+  lowercase name. Each session, stopped and new one names its `agent`, and
+  `agents` names those the Mac can start. A host from before agents sends
+  neither: its sessions are omp's, and it starts only omp.
 
   `push` names the platforms (`"android"`, `"ios"`) the Mac can send push
   notifications to. A phone on one of them gets a push for each notice, so
@@ -47,22 +55,22 @@ defmodule Portal.Collab.Directory do
   that key signed.
 
   A session is `%{"id", "sid", "title", "cwd", "model", "busy", "input",
-  "participants", "started", "link"}`: omp's `collab list` fields (`sid` is
-  omp's session id) and the session's control link
-  (`Portal.Collab.Link.format/1`).
+  "participants", "started", "link", "agent"}`: omp's `collab list` fields
+  (`sid` is the agent's session id), the session's control link
+  (`Portal.Collab.Link.format/1`) and its agent.
 
   A stopped session is `%{"sid", "title", "cwd", "modified", "open",
-  "starting", "error"}`: one of the Mac's newest saved omp sessions that
-  isn't shared. `open`: an omp on the Mac has it open without sharing it,
-  so it can't be started again; `starting`: the Mac is starting it after a
-  `resume`; `error`: why the last start failed. A phone from before
-  `stopped` and `sid` ignores both.
+  "starting", "error", "agent"}`: one of the Mac's newest saved sessions
+  that isn't shared. `open`: an agent on the Mac has it open without
+  sharing it, so it can't be started again; `starting`: the Mac is starting
+  it after a `resume`; `error`: why the last start failed. A phone from
+  before `stopped` and `sid` ignores both.
 
-  A folder is `%{"path", "used"}`: a folder a recent omp session ran in,
+  A folder is `%{"path", "used"}`: a folder a recent session ran in,
   newest use (`used`, ms) first, where a `new` session may start. A new
-  session is `%{"sid", "cwd", "starting", "error"}`: one a `new` asked
-  for that omp doesn't share yet, `starting`, or with the `error` that
-  stopped it.
+  session is `%{"sid", "cwd", "starting", "error", "agent"}`: one a `new`
+  asked for that the agent doesn't share yet, `starting`, or with the
+  `error` that stopped it.
 
   The pairing code is `portal://mac?l=<directory room link>&n=<name>&p=
   <public key>`, then `&f=<relay>` for each fallback relay (at most 3,
@@ -90,7 +98,9 @@ defmodule Portal.Collab.Directory do
   @max_notices 20
   @max_notice_id 64
   @max_notice_body 2_000
-  @stopped_keys [:sid, :title, :cwd, :modified, :open, :starting, :error]
+  @max_agents 8
+  @stopped_keys [:sid, :title, :cwd, :modified, :open, :starting, :error, :agent]
+  @new_keys [:sid, :cwd, :starting, :error, :agent]
   @notice_keys [:id, :sid, :kind, :title, :body, :at]
   @platforms %{"android" => :android, "ios" => :ios}
   @kinds %{"done" => :done, "input" => :input, "agent" => :agent}
@@ -105,7 +115,8 @@ defmodule Portal.Collab.Directory do
           input: boolean(),
           participants: non_neg_integer(),
           started: integer() | nil,
-          link: Link.t()
+          link: Link.t(),
+          agent: agent()
         }
 
   @type stopped :: %{
@@ -115,7 +126,8 @@ defmodule Portal.Collab.Directory do
           modified: integer() | nil,
           open: boolean(),
           starting: boolean(),
-          error: String.t() | nil
+          error: String.t() | nil,
+          agent: agent()
         }
 
   @type folder :: %{path: String.t(), used: integer() | nil}
@@ -124,10 +136,14 @@ defmodule Portal.Collab.Directory do
           sid: String.t(),
           cwd: String.t() | nil,
           starting: boolean(),
-          error: String.t() | nil
+          error: String.t() | nil,
+          agent: agent()
         }
 
-  @type new_request :: %{sid: String.t(), cwd: String.t(), text: String.t()}
+  @typedoc ~S(A coding agent's name: `"omp"`, `"pi"`.)
+  @type agent :: String.t()
+
+  @type new_request :: %{sid: String.t(), cwd: String.t(), text: String.t(), agent: agent()}
 
   @type platform :: :android | :ios
 
@@ -148,6 +164,7 @@ defmodule Portal.Collab.Directory do
           new: [new()],
           push: [platform()],
           notices: [notice()],
+          agents: [agent()],
           error: String.t() | nil,
           at: integer()
         }
@@ -207,24 +224,30 @@ defmodule Portal.Collab.Directory do
   def resume_sid(_frame), do: :error
 
   @doc """
-  The frame a phone sends to start a new session on the Mac: under the id
-  `sid` (a lowercase UUID the phone made), in the folder `cwd` (one of the
-  listing's `folders`), with `text` as its first message (`""` for none).
+  The frame a phone sends to start a new `agent` session on the Mac (one
+  of the listing's `agents`): under the id `sid` (a lowercase UUID the
+  phone made), in the folder `cwd` (one of the listing's `folders`), with
+  `text` as its first message (`""` for none).
   """
-  @spec new_frame(String.t(), String.t(), String.t()) :: map()
-  def new_frame(sid, cwd, text), do: %{t: "new", v: @v, sid: sid, cwd: cwd, text: text}
+  @spec new_frame(String.t(), String.t(), String.t(), agent()) :: map()
+  def new_frame(sid, cwd, text, agent),
+    do: %{t: "new", v: @v, sid: sid, cwd: cwd, text: text, agent: agent}
 
   @doc """
-  A guest's `new` frame (decoded, string keys): `{:ok, %{sid, cwd, text}}`
-  when `sid` is a session id (`sid?/1`), `cwd` an absolute path and `text`
-  at most #{div(@max_text, 1024)} KiB, neither with a NUL. `:error` for
-  anything else. The host still checks that it offered `cwd`.
+  A guest's `new` frame (decoded, string keys): `{:ok, %{sid, cwd, text,
+  agent}}` when `sid` is a session id (`sid?/1`), `cwd` an absolute path,
+  `text` at most #{div(@max_text, 1024)} KiB, neither with a NUL, and
+  `agent` an agent's name (`agent?/1`; absent means `"omp"`). `:error` for
+  anything else. The host still checks that it offered `cwd` and can start
+  `agent`.
   """
   @spec new_request(term()) :: {:ok, new_request()} | :error
-  def new_request(%{"t" => "new", "v" => @v, "sid" => sid, "cwd" => cwd, "text" => text}) do
+  def new_request(%{"t" => "new", "v" => @v, "sid" => sid, "cwd" => cwd, "text" => text} = frame) do
+    agent = Map.get(frame, "agent", "omp")
+
     if sid?(sid) and path?(cwd) and is_binary(text) and byte_size(text) <= @max_text and
-         String.valid?(text) and not String.contains?(text, <<0>>),
-       do: {:ok, %{sid: sid, cwd: cwd, text: text}},
+         String.valid?(text) and not String.contains?(text, <<0>>) and agent?(agent),
+       do: {:ok, %{sid: sid, cwd: cwd, text: text, agent: agent}},
        else: :error
   end
 
@@ -245,6 +268,13 @@ defmodule Portal.Collab.Directory do
   @spec sid?(term()) :: boolean()
   def sid?(sid), do: is_binary(sid) and Regex.match?(~r/\A[0-9a-f][0-9a-f-]{7,63}\z/, sid)
 
+  @doc """
+  True for a string shaped like an agent's name: a lowercase letter, then
+  up to 15 lowercase letters, digits and dashes (`"omp"`, `"pi"`).
+  """
+  @spec agent?(term()) :: boolean()
+  def agent?(agent), do: is_binary(agent) and Regex.match?(~r/\A[a-z][a-z0-9-]{0,15}\z/, agent)
+
   @doc "A new signing key for a Mac: `{public, secret}`."
   @spec new_keys() :: {<<_::256>>, binary()}
   def new_keys, do: :crypto.generate_key(:eddsa, :ed25519)
@@ -255,7 +285,11 @@ defmodule Portal.Collab.Directory do
   the Mac's `secret` key. `extra` adds its `stopped` sessions
   (`stopped()` maps), its `folders` (`folder()` maps), its `new`
   sessions (`new()` maps), the platforms it can `push` to and its
-  `notices` (`notice()` maps), each `[]` when left out. The signed body also
+  `notices` (`notice()` maps), each `[]` when left out, and the `agents`
+  it can start, left out of the body when left out here (an omp-only
+  host). A session's `agent` comes from its host entry's `"agent"`, a
+  stopped or new one's from its `agent`, each left out of the body when
+  absent. The signed body also
   names the Mac's room and the time `at` (ms), so a list can't be replayed
   into another room, or after a newer one.
   """
@@ -263,26 +297,31 @@ defmodule Portal.Collab.Directory do
           map()
   def sessions_frame(%{name: name, room: room, secret: secret}, sessions, error, at, extra \\ []) do
     body =
-      JSON.encode!(%{
+      extra
+      |> Keyword.take([:agents])
+      |> Map.new()
+      |> Map.merge(%{
         name: name,
         room: room,
         at: at,
         sessions: Enum.map(sessions, fn {host, link} -> session_json(host, link) end),
         stopped: Enum.map(Keyword.get(extra, :stopped, []), &Map.take(&1, @stopped_keys)),
         folders: Enum.map(Keyword.get(extra, :folders, []), &Map.take(&1, [:path, :used])),
-        new:
-          Enum.map(Keyword.get(extra, :new, []), &Map.take(&1, [:sid, :cwd, :starting, :error])),
+        new: Enum.map(Keyword.get(extra, :new, []), &Map.take(&1, @new_keys)),
         push: Keyword.get(extra, :push, []),
         notices: Enum.map(Keyword.get(extra, :notices, []), &Map.take(&1, @notice_keys)),
         error: error
       })
+      |> JSON.encode!()
 
     sig = :crypto.sign(:eddsa, :none, body, [secret, :ed25519])
     %{t: "sessions", v: @v, body: body, sig: Base.url_encode64(sig, padding: false)}
   end
 
   defp session_json(host, link) do
-    %{
+    host
+    |> Map.take(["agent"])
+    |> Map.merge(%{
       id: host["instanceId"],
       sid: host["sessionId"],
       title: host["sessionName"],
@@ -293,7 +332,7 @@ defmodule Portal.Collab.Directory do
       participants: host["participants"],
       started: host["startedAt"],
       link: Link.format(link)
-    }
+    })
   end
 
   defp model(%{"provider" => p, "id" => id}) when is_binary(p) and is_binary(id), do: "#{p}/#{id}"
@@ -307,7 +346,9 @@ defmodule Portal.Collab.Directory do
   valid id or link, a stopped or new one without a valid `sid`, or a folder
   without an absolute path, is left out. So is a notice without an id, a
   known kind or a time, and the list keeps the #{@max_notices} newest.
-  Unknown push platforms are left out. `:error` for any other frame. The
+  Unknown push platforms are left out. An entry's `agent` is `"omp"` when
+  absent or not an agent's name (`agent?/1`); `agents` keeps the first
+  #{@max_agents} names, once each, and is `["omp"]` when that leaves none. `:error` for any other frame. The
   caller drops a listing older (`at`) than the last one.
   """
   @spec parse_sessions(term(), <<_::256>>, String.t()) :: {:ok, listing()} | :error
@@ -333,6 +374,7 @@ defmodule Portal.Collab.Directory do
          push: listing["push"] |> list() |> Enum.flat_map(&platform/1) |> Enum.uniq(),
          notices:
            listing["notices"] |> list() |> Enum.take(-@max_notices) |> Enum.flat_map(&notice/1),
+         agents: agents(listing["agents"]),
          error: if(is_binary(listing["error"]), do: Translate.reason(listing["error"])),
          at: at
        }}
@@ -358,7 +400,8 @@ defmodule Portal.Collab.Directory do
           input: s["input"] == true,
           participants: count(s["participants"]),
           started: if(is_integer(s["started"]), do: s["started"]),
-          link: link
+          link: link,
+          agent: agent(s["agent"])
         }
       ]
     else
@@ -378,7 +421,8 @@ defmodule Portal.Collab.Directory do
           modified: if(is_integer(s["modified"]), do: s["modified"]),
           open: s["open"] == true,
           starting: s["starting"] == true,
-          error: if(is_binary(s["error"]), do: Translate.reason(s["error"]))
+          error: if(is_binary(s["error"]), do: Translate.reason(s["error"])),
+          agent: agent(s["agent"])
         }
       ]
     else
@@ -403,7 +447,8 @@ defmodule Portal.Collab.Directory do
           sid: sid,
           cwd: Translate.label(n["cwd"]),
           starting: n["starting"] == true,
-          error: if(is_binary(n["error"]), do: Translate.reason(n["error"]))
+          error: if(is_binary(n["error"]), do: Translate.reason(n["error"])),
+          agent: agent(n["agent"])
         }
       ]
     else
@@ -412,6 +457,15 @@ defmodule Portal.Collab.Directory do
   end
 
   defp new(_other), do: []
+
+  defp agent(name), do: if(agent?(name), do: name, else: "omp")
+
+  defp agents(names) do
+    case names |> list() |> Enum.filter(&agent?/1) |> Enum.uniq() |> Enum.take(@max_agents) do
+      [] -> ["omp"]
+      names -> names
+    end
+  end
 
   defp platform(name) when is_map_key(@platforms, name), do: [Map.fetch!(@platforms, name)]
   defp platform(_other), do: []

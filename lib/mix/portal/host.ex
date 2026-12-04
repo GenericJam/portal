@@ -715,13 +715,16 @@ defmodule Mix.Portal.Host do
     end
   end
 
-  # Starts a new session in a folder the last list offered, under an id omp
-  # doesn't know yet. A known id (a replayed frame, or a session that
-  # exists) starts nothing.
+  # Starts a new omp session in a folder the last list offered, under an id
+  # omp doesn't know yet. A known id (a replayed frame, or a session that
+  # exists) starts nothing. This host offers no `agents`: it starts omp only.
   defp new_session(s, %{sid: sid, cwd: cwd} = request) do
     cond do
       known?(s, sid) ->
         s
+
+      request.agent != "omp" ->
+        new_failed(s, request, "This Mac starts omp sessions only.")
 
       not Enum.any?(s.folders, &(&1.path == cwd)) ->
         new_failed(s, request, "#{cwd} isn't one of the folders the Mac offers.")
@@ -754,8 +757,14 @@ defmodule Mix.Portal.Host do
   end
 
   # Keeps the #{@max_new} newest.
-  defp put_new(s, %{sid: sid, cwd: cwd}, deadline, error) do
-    entry = %{cwd: cwd, at: System.monotonic_time(), deadline: deadline, error: error}
+  defp put_new(s, %{sid: sid, cwd: cwd, agent: agent}, deadline, error) do
+    entry = %{
+      cwd: cwd,
+      agent: agent,
+      at: System.monotonic_time(),
+      deadline: deadline,
+      error: error
+    }
 
     new =
       s.new
@@ -767,12 +776,14 @@ defmodule Mix.Portal.Host do
     %{s | new: new}
   end
 
-  # The new sessions for the list, oldest first.
+  # The new sessions for the list, oldest first. An omp one names no agent,
+  # as before agents.
   defp new_list(s) do
     s.new
     |> Enum.sort_by(fn {_sid, e} -> e.at end)
     |> Enum.map(fn {sid, e} ->
-      %{sid: sid, cwd: e.cwd, starting: e.deadline != nil, error: e.error}
+      entry = %{sid: sid, cwd: e.cwd, starting: e.deadline != nil, error: e.error}
+      if e.agent == "omp", do: entry, else: Map.put(entry, :agent, e.agent)
     end)
   end
 

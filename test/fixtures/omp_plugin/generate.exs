@@ -204,7 +204,8 @@ defmodule Portal.OmpPluginVectors do
         "startedAt" => nil,
         "participants" => 0,
         "inputRequired" => nil,
-        "busy" => true
+        "busy" => true,
+        "agent" => "pi"
       }
     ]
   end
@@ -230,7 +231,8 @@ defmodule Portal.OmpPluginVectors do
           modified: 1_795_999_940_000,
           open: false,
           starting: true,
-          error: nil
+          error: nil,
+          agent: "omp"
         },
         %{
           sid: "22222222-2222-4333-8444-555566667777",
@@ -239,7 +241,8 @@ defmodule Portal.OmpPluginVectors do
           modified: 1_795_999_880_000,
           open: true,
           starting: false,
-          error: "Its folder /Users/me/code/held isn't on the Mac any more."
+          error: "Its folder /Users/me/code/held isn't on the Mac any more.",
+          agent: "pi"
         }
       ],
       folders: [
@@ -251,10 +254,12 @@ defmodule Portal.OmpPluginVectors do
           sid: "33333333-2222-4333-8444-555566667777",
           cwd: "/Users/me/code/relay",
           starting: true,
-          error: nil
+          error: nil,
+          agent: "pi"
         }
       ],
       push: ["android", "ios"],
+      agents: ["omp", "pi"],
       notices: [
         %{
           id: "1796000000000-1",
@@ -311,7 +316,8 @@ defmodule Portal.OmpPluginVectors do
     frames = %{
       "list" => Directory.list_frame(),
       "resume" => Directory.resume_frame(sid),
-      "new" => Directory.new_frame(sid, "/Users/me/code/relay", "Fix the tests"),
+      "new" => Directory.new_frame(sid, "/Users/me/code/relay", "Fix the tests", "omp"),
+      "new_pi" => Directory.new_frame(sid, "/Users/me/code/relay", "", "pi"),
       "push_android" => Directory.push_frame(:android, "fcm-token:APA91b-fake"),
       "push_ios" => Directory.push_frame(:ios, "0f" |> String.duplicate(32))
     }
@@ -325,6 +331,20 @@ defmodule Portal.OmpPluginVectors do
       %{"t" => "resume", "v" => 1, "sid" => "01a1"},
       %{"t" => "resume", "v" => 1, "sid" => 42},
       %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/Users/me/x", "text" => ""},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => "pi"},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => "omp"},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => "PI"},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => "-pi"},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => nil},
+      %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "", "agent" => 7},
+      %{
+        "t" => "new",
+        "v" => 1,
+        "sid" => sid,
+        "cwd" => "/a",
+        "text" => "",
+        "agent" => String.duplicate("a", 17)
+      },
       %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "relative/x", "text" => ""},
       %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a\nb", "text" => ""},
       %{"t" => "new", "v" => 1, "sid" => sid, "cwd" => "/a", "text" => "nul\u0000"},

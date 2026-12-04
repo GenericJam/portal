@@ -56,7 +56,8 @@ defmodule Portal.Machines do
           sessions: [Directory.session()],
           stopped: [Directory.stopped()],
           folders: [%{path: String.t(), used: integer() | nil}],
-          new: [%{sid: String.t(), cwd: String.t() | nil, starting: boolean(), error: term()}],
+          new: [Directory.new()],
+          agents: [Directory.agent()],
           seen: integer() | nil,
           via: String.t() | nil
         }
@@ -103,14 +104,15 @@ defmodule Portal.Machines do
   def resume(room, sid), do: GenServer.call(__MODULE__, {:resume, room, sid})
 
   @doc """
-  Asks the machine `room` to start a new omp session in `cwd`, with `text`
-  as its first message (`""`: none). The caller owns it. Returns the new
-  session's id.
+  Asks the machine `room` to start a new `agent` session (one of its
+  `agents`) in `cwd`, with `text` as its first message (`""`: none). The
+  caller owns it. Returns the new session's id.
   """
-  @spec new_session(String.t(), String.t(), String.t()) ::
+  @spec new_session(String.t(), String.t(), String.t(), Directory.agent()) ::
           {:ok, String.t()} | {:error, String.t()}
-  def new_session(room, cwd, text) when is_binary(cwd) and is_binary(text),
-    do: GenServer.call(__MODULE__, {:new, room, cwd, String.trim(text)})
+  def new_session(room, cwd, text, agent)
+      when is_binary(cwd) and is_binary(text) and is_binary(agent),
+      do: GenServer.call(__MODULE__, {:new, room, cwd, String.trim(text), agent})
 
   @doc "A new session id: a lowercase UUID v4."
   @spec new_sid() :: String.t()
@@ -218,11 +220,11 @@ defmodule Portal.Machines do
     end
   end
 
-  def handle_call({:new, room, cwd, text}, {owner, _}, s) do
+  def handle_call({:new, room, cwd, text, agent}, {owner, _}, s) do
     case reachable(s, room) do
       {:ok, m} ->
         sid = new_sid()
-        :ok = MacDirectory.new_session(m.dir, sid, cwd, text)
+        :ok = MacDirectory.new_session(m.dir, sid, cwd, text, agent)
         {:reply, {:ok, sid}, await(s, room, sid, owner)}
 
       {:error, sentence} ->
@@ -315,6 +317,7 @@ defmodule Portal.Machines do
       stopped: [],
       folders: [],
       new: [],
+      agents: ["omp"],
       seen: nil,
       via: nil,
       push: [],
@@ -383,6 +386,7 @@ defmodule Portal.Machines do
         stopped: listing.stopped,
         folders: listing.folders,
         new: listing.new,
+        agents: Map.get(listing, :agents, ["omp"]),
         seen: System.os_time(:millisecond),
         push: Map.get(listing, :push, [])
     }

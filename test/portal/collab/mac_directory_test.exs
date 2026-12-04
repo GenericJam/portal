@@ -121,14 +121,15 @@ defmodule Portal.Collab.MacDirectoryTest do
     :ok = MacDirectory.resume(pid, sid)
     assert Relay.receive_frame(@key) == %{"t" => "resume", "v" => 1, "sid" => sid}
 
-    :ok = MacDirectory.new_session(pid, sid, "/Users/k/app", "Fix the parser")
+    :ok = MacDirectory.new_session(pid, sid, "/Users/k/app", "Fix the parser", "pi")
 
     assert Relay.receive_frame(@key) == %{
              "t" => "new",
              "v" => 1,
              "sid" => sid,
              "cwd" => "/Users/k/app",
-             "text" => "Fix the parser"
+             "text" => "Fix the parser",
+             "agent" => "pi"
            }
   end
 

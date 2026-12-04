@@ -3,7 +3,7 @@ defmodule Portal.SessionsScreen do
   One paired machine's sessions (`Portal.Machines`), mount params
   `%{room: directory_room}`:
 
-    * Running: the machine's shared omp sessions; a tap joins one
+    * Running: the machine's shared sessions; a tap joins one
       (`Portal.Collab.join/2`, tagged with the machine) and opens it;
     * sessions the machine is starting from `[new session]`;
     * Earlier: its saved sessions; a tap asks the machine to start one
@@ -13,7 +13,11 @@ defmodule Portal.SessionsScreen do
   `[forget]` drops the phone's link to a session it joined before.
   `[forget machine]` unpairs the machine. With `%{session: pid}` the joined
   session opens on top at once (after a pairing or a new session).
+
+  A session of another agent than omp (pi) has the agent's name beside
+  its title, small and dim; an omp session has none.
   """
+
   use Mob.Screen
 
   alias Portal.Collab
@@ -105,8 +109,12 @@ defmodule Portal.SessionsScreen do
 
   def handle_info({:tap, {:resume, sid}}, %{assigns: %{machine: %{} = m}} = socket) do
     case Enum.find(m.stopped, &(&1.sid == sid)) do
-      %{open: true} ->
+      %{open: true, agent: "omp"} ->
         {:noreply, say(socket, "It's open in omp on #{m.name}. Run /collab there to share it.")}
+
+      %{open: true, agent: agent} ->
+        {:noreply,
+         say(socket, "It's open in #{agent} on #{m.name}: close it there to start it here.")}
 
       %{starting: true} ->
         {:noreply, socket}
@@ -237,6 +245,7 @@ defmodule Portal.SessionsScreen do
       [
         UI.hstack([
           UI.square(filled?, if(color == :muted, do: :accent, else: color)),
+          agent_tag(s.agent),
           UI.text(s.title || "untitled", weight: :regular, max_lines: 1, flex: 1),
           UI.text(word, size: :meta, color: color)
         ]),
@@ -252,6 +261,7 @@ defmodule Portal.SessionsScreen do
     Parts.item(nil, [
       UI.hstack([
         UI.square(false),
+        agent_tag(n.agent),
         UI.text("new session", weight: :regular, flex: 1),
         UI.text(word, size: :meta, color: color)
       ]),
@@ -277,6 +287,7 @@ defmodule Portal.SessionsScreen do
       {:resume, s.sid},
       [
         UI.hstack([
+          agent_tag(s.agent),
           UI.text(s.title || "untitled",
             weight: :regular,
             color: :text_soft,
@@ -311,6 +322,10 @@ defmodule Portal.SessionsScreen do
       nil -> nil
     end
   end
+
+  # omp's sessions look as they did before agents: no tag.
+  defp agent_tag("omp"), do: nil
+  defp agent_tag(agent), do: UI.text(agent, size: :meta, color: :muted)
 
   defp sub(text), do: UI.text(text, size: :meta, color: :muted, padding_left: 16)
 

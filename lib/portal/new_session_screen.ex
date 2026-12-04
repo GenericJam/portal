@@ -1,11 +1,13 @@
 defmodule Portal.NewSessionScreen do
   @moduledoc """
-  Starts a new omp session on a paired machine (mount params
-  `%{room: directory_room}`): one of the machine's recent folders (its
-  listing's `folders`), an optional first message, then
-  `Portal.Machines.new_session/3`. The screen shows it starting and opens
-  it once the machine shares it (`{:machines_live, ...}`), over a fresh
-  machines list and that machine's sessions, so back leads there.
+  Starts a new session on a paired machine (mount params
+  `%{room: directory_room}`): the agent, when the machine can start more
+  than one (its listing's `agents`; omp to start with), one of the
+  machine's recent folders (its listing's `folders`), an optional first
+  message, then `Portal.Machines.new_session/4`. The screen shows it
+  starting and opens it once the machine shares it (`{:machines_live,
+  ...}`), over a fresh machines list and that machine's sessions, so back
+  leads there.
 
   Only the machine's recent folders are offered: the machine sends no
   other folders, so there is no way to browse its disk from here.
@@ -26,6 +28,7 @@ defmodule Portal.NewSessionScreen do
        room: room,
        machine: machine,
        cwd: first_folder(machine),
+       agent: default_agent(machine),
        draft: "",
        sid: nil,
        line: nil
@@ -56,7 +59,14 @@ defmodule Portal.NewSessionScreen do
   def handle_info({:machines, machines}, socket) do
     machine = Enum.find(machines, &(&1.room == socket.assigns.room))
     cwd = socket.assigns.cwd || first_folder(machine)
-    {:noreply, Mob.Socket.assign(socket, machine: machine, cwd: cwd)}
+
+    # Once started, the agent stays what was asked for.
+    agent =
+      if socket.assigns.sid || (machine && socket.assigns.agent in machine.agents),
+        do: socket.assigns.agent,
+        else: default_agent(machine)
+
+    {:noreply, Mob.Socket.assign(socket, machine: machine, cwd: cwd, agent: agent)}
   end
 
   def handle_info({:tap, :back}, socket), do: {:noreply, Mob.Socket.pop_screen(socket)}
@@ -64,12 +74,20 @@ defmodule Portal.NewSessionScreen do
   def handle_info({:tap, {:folder, path}}, %{assigns: %{sid: nil}} = socket),
     do: {:noreply, Mob.Socket.assign(socket, :cwd, path)}
 
+  def handle_info({:tap, {:agent, agent}}, %{assigns: %{sid: nil, machine: %{} = m}} = socket) do
+    if agent in m.agents,
+      do: {:noreply, Mob.Socket.assign(socket, :agent, agent)},
+      else: {:noreply, socket}
+  end
+
   def handle_info({:change, :first, value}, socket) when is_binary(value),
     do: {:noreply, Mob.Socket.assign(socket, :draft, value)}
 
   def handle_info({:tap, :start}, %{assigns: %{sid: nil, cwd: cwd}} = socket)
       when is_binary(cwd) do
-    case Machines.new_session(socket.assigns.room, cwd, socket.assigns.draft) do
+    %{room: room, draft: draft, agent: agent} = socket.assigns
+
+    case Machines.new_session(room, cwd, draft, agent) do
       {:ok, sid} -> {:noreply, Mob.Socket.assign(socket, sid: sid, line: nil)}
       {:error, sentence} -> {:noreply, Mob.Socket.assign(socket, :line, sentence)}
     end
@@ -115,8 +133,14 @@ defmodule Portal.NewSessionScreen do
   defp first_folder(%{folders: [%{path: path} | _]}), do: path
   defp first_folder(_machine), do: nil
 
+  defp default_agent(%{agents: agents}) when agents != [],
+    do: if("omp" in agents, do: "omp", else: hd(agents))
+
+  defp default_agent(_machine), do: "omp"
+
   defp body(%{sid: nil} = assigns) do
-    [UI.section_label("Directory"), UI.rule()] ++
+    agents(assigns.machine, assigns.agent) ++
+      [UI.section_label("Directory"), UI.rule()] ++
       folders(assigns.machine, assigns.cwd) ++
       [
         UI.section_label("First message, optional"),
@@ -124,7 +148,7 @@ defmodule Portal.NewSessionScreen do
       ] ++ line(assigns.line)
   end
 
-  defp body(%{sid: sid, machine: m, cwd: cwd}) do
+  defp body(%{sid: sid, machine: m, cwd: cwd, agent: agent}) do
     new = Enum.find(m.new, &(&1.sid == sid))
 
     {headline, detail} =
@@ -133,7 +157,7 @@ defmodule Portal.NewSessionScreen do
           {"It didn't start.", error}
 
         _ ->
-          {"Starting in #{Parts.short_path(cwd)}…",
+          {"Starting #{if agent != "omp", do: agent <> " "}in #{Parts.short_path(cwd)}…",
            "It opens here once #{m.name} shares it. This takes a few seconds."}
       end
 
@@ -148,19 +172,34 @@ defmodule Portal.NewSessionScreen do
     ]
   end
 
+  # The agent to start, offered only when the machine can start more than
+  # one: a machine with omp alone looks as it did before agents.
+  defp agents(%{agents: [_, _ | _] = agents}, selected) do
+    [UI.section_label("Agent"), UI.rule()] ++
+      Enum.map(agents, &radio_row(&1, {:agent, &1}, &1 == selected))
+  end
+
+  defp agents(_machine, _selected), do: []
+
   defp folders(%{folders: []} = m, _cwd) do
     [
       UI.text(
-        "#{m.name} hasn't sent any recent folders. Start omp in a folder there once, then try again.",
+        "#{m.name} hasn't sent any recent folders. " <>
+          "Start #{Enum.join(m.agents, " or ")} in a folder there once, then try again.",
         color: :muted,
         padding_top: 14
       )
     ]
   end
 
-  defp folders(m, cwd), do: Enum.map(m.folders, &folder_row(&1.path, &1.path == cwd))
+  defp folders(m, cwd),
+    do:
+      Enum.map(
+        m.folders,
+        &radio_row(Parts.short_path(&1.path), {:folder, &1.path}, &1.path == cwd)
+      )
 
-  defp folder_row(path, selected?) do
+  defp radio_row(label, tag, selected?) do
     ring = Theme.color(if selected?, do: :accent, else: :muted)
 
     # The 16 ring, and the 8 dot centred in it, filled when selected (the
@@ -197,7 +236,7 @@ defmodule Portal.NewSessionScreen do
           type: :box,
           props: %{
             fill_width: true,
-            on_tap: {self(), {:folder, path}},
+            on_tap: {self(), tag},
             accessibility_role: "radio"
           },
           children: [
@@ -206,7 +245,7 @@ defmodule Portal.NewSessionScreen do
               props: %{fill_width: true, height: 52, align: :center, gap: 12, padding_left: 4},
               children: [
                 radio,
-                UI.text(Parts.short_path(path),
+                UI.text(label,
                   weight: if(selected?, do: :regular, else: :light),
                   max_lines: 1,
                   flex: 1

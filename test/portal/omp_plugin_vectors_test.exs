@@ -23,7 +23,10 @@ defmodule Portal.OmpPluginVectorsTest do
     Code.require_file(Path.join(@dir, "generate.exs"))
     System.delete_env("OMP_PLUGIN_VECTORS_NO_WRITE")
 
+    # The generator, loaded at runtime: called through a variable, so the
+    # compiler doesn't look for it.
     %{
+      generator: Portal.OmpPluginVectors,
       vectors: @dir |> Path.join("vectors.json") |> File.read!() |> JSON.decode!(),
       ts: @dir |> Path.join("ts_vectors.json") |> File.read!() |> JSON.decode!()
     }
@@ -43,8 +46,8 @@ defmodule Portal.OmpPluginVectorsTest do
     end)
   end
 
-  test "this code still makes vectors.json", %{vectors: vectors} do
-    made = roundtrip(apply(Portal.OmpPluginVectors, :deterministic, []))
+  test "this code still makes vectors.json", %{vectors: vectors, generator: generator} do
+    made = roundtrip(generator.deterministic())
     public = b64(vectors["keys"]["public"])
 
     for {key, value} <- made do
@@ -78,11 +81,15 @@ defmodule Portal.OmpPluginVectorsTest do
     end
   end
 
-  test "the plugin's signed listing reads as the Elixir host's", %{vectors: vectors, ts: ts} do
+  test "the plugin's signed listing reads as the Elixir host's", %{
+    vectors: vectors,
+    ts: ts,
+    generator: generator
+  } do
     public = b64(vectors["keys"]["public"])
     room = vectors["listings"]["mac"]["room"]
     assert {:ok, listing} = Directory.parse_sessions(ts["listing"]["frame"], public, room)
-    assert apply(Portal.OmpPluginVectors, :listing_json, [listing]) == ts["listing"]["parsed"]
+    assert generator.listing_json(listing) == ts["listing"]["parsed"]
 
     tampered = %{ts["listing"]["frame"] | "body" => ts["listing"]["frame"]["body"] <> " "}
     assert Directory.parse_sessions(tampered, public, room) == :error

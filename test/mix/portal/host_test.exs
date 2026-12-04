@@ -154,8 +154,8 @@ defmodule Mix.Portal.HostTest do
   defp guest_resumes(relay, peer, sid),
     do: Relay.push_raw(relay, [{:binary, Wire.encode(Directory.resume_frame(sid), @key, peer)}])
 
-  defp guest_starts(relay, peer, sid, cwd, text) do
-    frame = Directory.new_frame(sid, cwd, text)
+  defp guest_starts(relay, peer, sid, cwd, text, agent \\ "omp") do
+    frame = Directory.new_frame(sid, cwd, text, agent)
     Relay.push_raw(relay, [{:binary, Wire.encode(frame, @key, peer)}])
   end
 
@@ -624,15 +624,23 @@ defmodule Mix.Portal.HostTest do
                ~r"--window=docs .* --session-id #{@new} --config #{overlay}$"
     end
 
-    test "a folder the list doesn't offer is refused, and says so",
-         %{config: config, tmp_dir: tmp} do
+    test "a folder the list doesn't offer, or another agent than omp, is refused, and says so",
+         %{config: config, tmp_dir: tmp, cwd: cwd} do
       {_host, relay, _role} = start_host(config)
       guest_asks(relay, 1)
-      assert %{folders: [_, _]} = listing(config)
+      assert %{folders: [_, _], agents: ["omp"]} = listing(config)
 
       guest_starts(relay, 1, @new, tmp, "hi")
-      assert %{new: [%{sid: @new, starting: false, error: error}]} = listing(config)
+      assert %{new: [%{sid: @new, starting: false, error: error, agent: "omp"}]} = listing(config)
       assert error =~ "isn't one of the folders the Mac offers"
+
+      pi = "8c1f2a40-5b6e-4d7f-9a0b-1c2d3e4f5a6c"
+      guest_starts(relay, 1, pi, cwd, "hi", "pi")
+      assert %{new: [_, _] = new} = listing(config)
+
+      assert %{starting: false, error: "This Mac starts omp sessions only.", agent: "pi"} =
+               Enum.find(new, &(&1.sid == pi))
+
       assert rex_calls(tmp) == []
     end
 

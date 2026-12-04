@@ -96,7 +96,8 @@ defmodule Portal.Collab.DirectoryTest do
              modified: 1_800_000_000_000,
              open: false,
              starting: true,
-             error: nil
+             error: nil,
+             agent: "omp"
            }
   end
 
@@ -131,12 +132,13 @@ defmodule Portal.Collab.DirectoryTest do
            ]
 
     assert listing.new == [
-             %{sid: sid, cwd: "/Users/k/app", starting: true, error: nil},
+             %{sid: sid, cwd: "/Users/k/app", starting: true, error: nil, agent: "omp"},
              %{
                sid: "01a18de2-53c8-72f6-ab5a-bc6ec2b558cb",
                cwd: nil,
                starting: false,
-               error: "no rex"
+               error: "no rex",
+               agent: "omp"
              }
            ]
 
@@ -149,14 +151,64 @@ defmodule Portal.Collab.DirectoryTest do
              )
   end
 
-  test "a new frame is taken only with a session id, an absolute folder and a bounded text" do
+  test "agents come through the signed list; absent or bad ones mean omp", %{
+    link: link,
+    public: public,
+    mac: mac
+  } do
     sid = "8c1f2a40-5b6e-4d7f-9a0b-1c2d3e4f5a6b"
-    frame = Directory.new_frame(sid, "/Users/k/app", "@notes.md fix it")
+    session_link = Directory.new_room("wss://relay.example")
+    pi = %{"instanceId" => "p1", "sessionId" => sid, "agent" => "pi"}
+    omp = %{"instanceId" => "o1", "sessionId" => sid}
+    odd = %{"instanceId" => "x1", "sessionId" => sid, "agent" => "Pi; rm"}
+
+    frame =
+      Directory.sessions_frame(
+        mac,
+        [{pi, session_link}, {omp, session_link}, {odd, session_link}],
+        nil,
+        1_000,
+        stopped: [%{sid: sid, open: false, starting: false, agent: "pi"}],
+        new: [%{sid: sid, starting: true, agent: "pi"}, %{sid: sid, starting: true}],
+        agents: ["omp", "pi", "PI", 42, "pi"]
+      )
+
+    assert {:ok, listing} = Directory.parse_sessions(wire(frame), public, link.room_id)
+
+    assert Enum.map(listing.sessions, &{&1.id, &1.agent}) == [
+             {"p1", "pi"},
+             {"o1", "omp"},
+             {"x1", "omp"}
+           ]
+
+    assert [%{agent: "pi"}] = listing.stopped
+    assert [%{agent: "pi"}, %{agent: "omp"}] = listing.new
+    assert listing.agents == ["omp", "pi"]
+
+    # A host from before agents: its sessions are omp's, and it starts omp only.
+    old = Directory.sessions_frame(mac, [{omp, session_link}], nil, 2_000)
+    refute old.body =~ "agent"
+
+    assert {:ok, %{sessions: [%{agent: "omp"}], agents: ["omp"]}} =
+             Directory.parse_sessions(wire(old), public, link.room_id)
+
+    nothing = Directory.sessions_frame(mac, [], nil, 3_000, agents: ["Bad!"])
+
+    assert {:ok, %{agents: ["omp"]}} =
+             Directory.parse_sessions(wire(nothing), public, link.room_id)
+  end
+
+  test "a new frame is taken only with a session id, an absolute folder, a bounded text and an agent" do
+    sid = "8c1f2a40-5b6e-4d7f-9a0b-1c2d3e4f5a6b"
+    frame = Directory.new_frame(sid, "/Users/k/app", "@notes.md fix it", "pi")
 
     assert Directory.new_request(wire(frame)) ==
-             {:ok, %{sid: sid, cwd: "/Users/k/app", text: "@notes.md fix it"}}
+             {:ok, %{sid: sid, cwd: "/Users/k/app", text: "@notes.md fix it", agent: "pi"}}
 
     good = wire(frame)
+
+    # A phone from before agents sends none: omp.
+    assert {:ok, %{agent: "omp"}} = Directory.new_request(Map.delete(good, "agent"))
 
     for {key, bad} <- [
           {"sid", "--config=/tmp/x"},
@@ -165,7 +217,12 @@ defmodule Portal.Collab.DirectoryTest do
           {"cwd", 42},
           {"text", "a\u0000b"},
           {"text", String.duplicate("a", 16_385)},
-          {"text", nil}
+          {"text", nil},
+          {"agent", "PI"},
+          {"agent", "-pi"},
+          {"agent", ""},
+          {"agent", nil},
+          {"agent", String.duplicate("a", 17)}
         ] do
       assert Directory.new_request(Map.put(good, key, bad)) == :error
     end

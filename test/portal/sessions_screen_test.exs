@@ -89,6 +89,8 @@ defmodule Portal.SessionsScreenTest do
     assert shown =~ "Sessions run on studio-mac."
     # Never joined from this phone: nothing to forget.
     refute shown =~ "[forget]"
+    # omp's sessions (a host from before agents) carry no agent tag.
+    refute Enum.any?(find_all(view, :text), &(&1.props.text in ["omp", "pi"]))
 
     view = render_info(view, {:tap, {:open, "screen-sessions-live"}})
     assert {:push, Portal.LiveScreen, %{session: pid, machine: "studio-mac"}} = nav(view)
@@ -145,6 +147,46 @@ defmodule Portal.SessionsScreenTest do
     view = listed(view)
     assert text(view) =~ "didn't start"
     assert text(view) =~ "omp exited"
+  end
+
+  test "a pi session has a small pi tag beside its title; omp's have none", %{
+    port: port,
+    host: host
+  } do
+    view = mount_screen(SessionsScreen, %{room: host.room})
+    link = MacHost.session_link(port, "screen-sessions-live")
+    pi_live = Map.put(MacHost.entry("p1", "0aaa2222", "pi-live"), "agent", "pi")
+    pi_new = "8c1f2a40-5b6e-4d7f-9a0b-1c2d3e4f5a6b"
+
+    MacHost.list(
+      host,
+      [{pi_live, link}, {MacHost.entry("o1", "0aaa1111", "omp-live"), link}],
+      1_000,
+      stopped: [
+        stopped(@saved, "pi-saved", %{agent: "pi"}),
+        stopped(@held, "pi-held", %{agent: "pi", open: true})
+      ],
+      new: [%{sid: pi_new, cwd: "/Users/k/app", starting: true, agent: "pi"}],
+      agents: ["omp", "pi"]
+    )
+
+    view = listed(view)
+    assert_renderable(view)
+    texts = view |> find_all(:text) |> Enum.map(& &1.props.text)
+    # Running pi-live, the starting new one, and both saved ones.
+    assert Enum.count(texts, &(&1 == "pi")) == 4
+    refute "omp" in texts
+
+    [row] =
+      view
+      |> find_all(:row)
+      |> Enum.filter(fn r -> Enum.any?(r.children, &(&1.props[:text] == "pi-live")) end)
+
+    assert Enum.map(row.children, & &1.props[:text]) == [nil, "pi", "pi-live", "idle"]
+
+    view = render_info(view, {:tap, {:resume, @held}})
+    assert text(view) =~ "It's open in pi on studio-mac: close it there to start it here."
+    refute_receive {:relay_in, _, _}, 100
   end
 
   test "[forget] drops a session the phone joined before", %{port: port, host: host} do

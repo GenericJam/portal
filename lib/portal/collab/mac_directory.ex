@@ -97,15 +97,17 @@ defmodule Portal.Collab.MacDirectory do
     do: GenServer.cast(pid, {:send, Directory.resume_frame(sid)})
 
   @doc """
-  Asks the Mac to start a new omp session under the id `sid` (a lowercase
-  UUID made on the phone) in `cwd` (one of the listing's `folders`), with
-  `text` as its first message (`""` for none). The answer is the Mac's next
-  list: the session in `new`, `starting` or with an `error`, then in
-  `sessions` with that `sid`. Dropped while the Mac is offline.
+  Asks the Mac to start a new `agent` session (one of the listing's
+  `agents`) under the id `sid` (a lowercase UUID made on the phone) in
+  `cwd` (one of the listing's `folders`), with `text` as its first message
+  (`""` for none). The answer is the Mac's next list: the session in
+  `new`, `starting` or with an `error`, then in `sessions` with that `sid`.
+  Dropped while the Mac is offline.
   """
-  @spec new_session(pid(), String.t(), String.t(), String.t()) :: :ok
-  def new_session(pid, sid, cwd, text) when is_binary(sid) and is_binary(cwd) and is_binary(text),
-    do: GenServer.cast(pid, {:send, Directory.new_frame(sid, cwd, text)})
+  @spec new_session(pid(), String.t(), String.t(), String.t(), Directory.agent()) :: :ok
+  def new_session(pid, sid, cwd, text, agent)
+      when is_binary(sid) and is_binary(cwd) and is_binary(text) and is_binary(agent),
+      do: GenServer.cast(pid, {:send, Directory.new_frame(sid, cwd, text, agent)})
 
   @doc """
   Gives the Mac the phone's push token for `platform` (`:android` or

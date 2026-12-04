@@ -56,6 +56,8 @@ defmodule Portal.NewSessionScreenTest do
     assert shown =~ "~/site"
     assert shown =~ "First message, optional"
     refute shown =~ "browse other folders"
+    # A machine that starts omp alone offers no agent to pick.
+    refute shown =~ "Agent"
     # The newest folder is picked to start with.
     assert assigns(view).cwd == "/Users/k/billing"
 
@@ -70,7 +72,8 @@ defmodule Portal.NewSessionScreenTest do
              "v" => 1,
              "sid" => sid,
              "cwd" => "/Users/k/site",
-             "text" => "fix the flaky test"
+             "text" => "fix the flaky test",
+             "agent" => "omp"
            } = MacHost.frame(host)
 
     assert text(view) =~ "Starting in ~/site…"
@@ -119,5 +122,43 @@ defmodule Portal.NewSessionScreenTest do
     view = render_info(view, {:tap, :start})
     assert text(view) =~ "Pick a folder first."
     refute_receive {:relay_in, _, _}, 100
+  end
+
+  test "a machine that starts omp and pi offers both, omp first; pi starts pi", %{host: host} do
+    view = mount_screen(NewSessionScreen, %{room: host.room})
+    MacHost.list(host, [], 1_000, folders: @folders, agents: ["omp", "pi"])
+    view = until(view, &match?([%{state: :online, agents: ["omp", "pi"]}], &1))
+    assert_renderable(view)
+
+    shown = text(view)
+    assert shown =~ "Agent"
+    assert assigns(view).agent == "omp"
+    texts = view |> find_all(:text) |> Enum.map(& &1.props.text)
+    assert "omp" in texts and "pi" in texts
+
+    view = view |> render_info({:tap, {:agent, "pi"}}) |> render_info({:tap, :start})
+    assert %{"t" => "new", "agent" => "pi", "cwd" => "/Users/k/billing"} = MacHost.frame(host)
+    assert text(view) =~ "Starting pi in ~/billing…"
+
+    # Once started, a list without pi doesn't change what is starting.
+    MacHost.list(host, [], 2_000, folders: @folders)
+    view = until(view, &match?([%{agents: ["omp"]}], &1))
+    assert text(view) =~ "Starting pi in ~/billing…"
+  end
+
+  test "an agent the machine doesn't offer can't be picked", %{host: host} do
+    view = mount_screen(NewSessionScreen, %{room: host.room})
+    MacHost.list(host, [], 1_000, folders: @folders, agents: ["omp", "pi"])
+    view = until(view, &match?([%{state: :online}], &1))
+
+    view = render_info(view, {:tap, {:agent, "claude"}})
+    assert assigns(view).agent == "omp"
+
+    # The machine stops offering pi after it was picked: back to omp.
+    view = render_info(view, {:tap, {:agent, "pi"}})
+    MacHost.list(host, [], 2_000, folders: @folders)
+    view = until(view, &match?([%{agents: ["omp"]}], &1))
+    assert assigns(view).agent == "omp"
+    refute text(view) =~ "Agent"
   end
 end

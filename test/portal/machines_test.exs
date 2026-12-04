@@ -111,7 +111,9 @@ defmodule Portal.MachinesTest do
     :ok = Machines.resume(studio.room, saved)
     assert %{"t" => "resume", "sid" => ^saved} = MacHost.frame(studio)
 
-    assert {:ok, sid} = Machines.new_session(laptop.room, "/Users/k/site", "  fix the tests ")
+    assert {:ok, sid} =
+             Machines.new_session(laptop.room, "/Users/k/site", "  fix the tests ", "omp")
+
     assert Directory.sid?(sid)
     assert sid =~ ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/
 
@@ -120,7 +122,8 @@ defmodule Portal.MachinesTest do
              "v" => 1,
              "sid" => ^sid,
              "cwd" => "/Users/k/site",
-             "text" => "fix the tests"
+             "text" => "fix the tests",
+             "agent" => "omp"
            } =
              MacHost.frame(laptop)
 
