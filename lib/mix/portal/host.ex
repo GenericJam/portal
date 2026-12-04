@@ -277,8 +277,8 @@ defmodule Mix.Portal.Host do
          {:ok, socket} <- connect(config) do
       watch_ms = if Keyword.has_key?(opts, :config), do: nil, else: opts[:watch_ms] || @watch_ms
 
-      push = Push.start()
-      log_push(push)
+      routes = Push.start()
+      log_push(routes)
       tokens_path = opts[:tokens] || Push.tokens_path(config_path())
 
       {:ok,
@@ -315,12 +315,14 @@ defmodule Mix.Portal.Host do
          folders: [],
          live: MapSet.new(),
          new: %{},
-         # Notifications: the platforms it can push to, the stored tokens
+         # Notifications: how it pushes to each platform (`routes`) and so
+         # the platforms it can push to, the stored tokens
          # (room => tokens), the spool directory, each session's state at
          # the last look (`states`, sid => %{busy, input}) and when that was
          # (`looked`, monotonic ms), the notices of the last 15 minutes with
          # a counter for their ids, and the push failures already logged.
-         push: push,
+         routes: routes,
+         push: Map.keys(routes),
          push_ms: Keyword.get(opts, :push_ms, @push_ms),
          tokens_path: tokens_path,
          tokens: Push.load_tokens(tokens_path),
@@ -777,16 +779,15 @@ defmodule Mix.Portal.Host do
 
   # ── notifications ──
 
-  defp log_push([]),
+  defp log_push(routes) when routes == %{},
     do:
       Logger.info(
         "Push: no credentials in #{Push.dir()} and the push relay is off, " <>
           "so phones are notified only while Portal is open"
       )
 
-  defp log_push(platforms) do
-    routes = Push.routes()
-    names = Enum.map_join(platforms, " and ", &"#{platform_name(&1)}#{via(routes[&1])}")
+  defp log_push(routes) do
+    names = Enum.map_join(routes, " and ", fn {p, route} -> platform_name(p) <> via(route) end)
     Logger.info("Push: notifying #{names}")
   end
 
@@ -874,13 +875,15 @@ defmodule Mix.Portal.Host do
     if targets != [] do
       payload = payload(notice, s.config.name, room)
       host = self()
+      routes = s.routes
 
-      Task.start(fn -> push_all(host, room, targets, payload) end)
+      Task.start(fn -> push_all(host, room, targets, payload, routes) end)
     end
   end
 
-  defp push_all(host, room, targets, payload) do
-    for t <- targets, do: send(host, {:pushed, room, t, Push.send(t.token, t.platform, payload)})
+  defp push_all(host, room, targets, payload, routes) do
+    for t <- targets,
+        do: send(host, {:pushed, room, t, Push.send(t.token, t.platform, payload, routes)})
   end
 
   defp payload(notice, name, room) do

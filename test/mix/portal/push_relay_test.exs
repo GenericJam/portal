@@ -49,10 +49,12 @@ defmodule Mix.Portal.PushRelayTest do
     PushRelay.start()
 
     assert Push.routes() == %{android: :relay, ios: :relay}
-    assert Push.start() == [:android, :ios]
+    assert Push.available() == [:android, :ios]
+    routes = Push.start()
+    assert routes == %{android: :relay, ios: :relay}
 
     payload = put_in(@payload.data["other"], "left out")
-    assert Push.send("tok-a", :android, payload) == :ok
+    assert Push.send("tok-a", :android, payload, routes) == :ok
     assert_received {:relay_push, json}
 
     assert json == %{
@@ -64,7 +66,7 @@ defmodule Mix.Portal.PushRelayTest do
              "data" => @data
            }
 
-    assert Push.send(String.duplicate("ab", 32), :ios, @payload) == :ok
+    assert Push.send(String.duplicate("ab", 32), :ios, @payload, routes) == :ok
     assert_received {:relay_push, %{"platform" => "ios"}}
   end
 
@@ -75,7 +77,8 @@ defmodule Mix.Portal.PushRelayTest do
     body = String.duplicate("a", 999) <> "€€"
     data = Map.put(@data, "sid", String.duplicate("ü", 200))
 
-    assert Push.send("tok-a", :android, %{title: title, body: body, data: data}) == :ok
+    payload = %{title: title, body: body, data: data}
+    assert Push.send("tok-a", :android, payload, Push.start()) == :ok
     assert_received {:relay_push, json}
 
     assert json["title"] == String.duplicate("é", 98) <> "…"
@@ -86,6 +89,34 @@ defmodule Mix.Portal.PushRelayTest do
 
     assert Push.truncate("short", 200) == "short"
     assert Push.truncate("aé€", 5) == "a…"
+  end
+
+  test "a request JSON's escapes would take past 8 KB has its body cut further" do
+    PushRelay.start()
+
+    escaped = fn n -> String.duplicate("\u0001", n) end
+    data = Map.new(@data, fn {key, _value} -> {key, escaped.(256)} end)
+    payload = %{title: escaped.(200), body: String.duplicate("\"", 1000), data: data}
+
+    assert Push.send("tok-a", :android, payload, Push.start()) == :ok
+    assert_received {:relay_push, json}
+
+    assert byte_size(JSON.encode!(json)) <= 8192
+    assert json["body"] =~ ~r/^"+…$/
+    assert json["title"] == escaped.(200)
+  end
+
+  test "the routes are those of the start: credentials added later don't change them" do
+    PushRelay.start()
+    local([], %{})
+    routes = Push.start()
+    assert routes == %{android: :relay, ios: :relay}
+
+    local([:ios], %{})
+    assert Push.routes() == %{android: :relay, ios: :local}
+    assert Push.send("tok-a", :ios, @payload, routes) == :ok
+    assert_received {:relay_push, %{"token" => "tok-a"}}
+    refute_received {:local_push, _token, _platform}
   end
 
   test "a 410 is a dead token; the relay's other refusals aren't" do
@@ -154,7 +185,7 @@ defmodule Mix.Portal.PushRelayTest do
 
     assert Push.relay_url() == nil
     assert Push.routes() == %{}
-    assert Push.start() == []
+    assert Push.start() == %{}
     assert {:error, {:relay, :off} = reason} = send_ios("tok-a")
     refute Push.dead?(reason)
 
@@ -174,5 +205,5 @@ defmodule Mix.Portal.PushRelayTest do
     System.put_env("PORTAL_PUSH_RELAY", "off")
   end
 
-  defp send_ios(token), do: Push.send(token, :ios, @payload)
+  defp send_ios(token), do: Push.send(token, :ios, @payload, Push.start())
 end

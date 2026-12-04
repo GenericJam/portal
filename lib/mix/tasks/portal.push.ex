@@ -29,7 +29,7 @@ defmodule Mix.Tasks.Portal.Push do
     tokens = Push.load_tokens(path)
     routes = Push.routes()
 
-    shell.info("Push credentials in #{Push.dir()}, push relay: #{Push.relay_url() || "off"}")
+    shell.info("Push credentials in #{Push.dir()}, push relay: #{relay()}")
     shell.info("  Android (FCM): #{route(routes[:android])}")
     shell.info("  iOS (APNs): #{route(routes[:ios])}")
 
@@ -43,6 +43,14 @@ defmodule Mix.Tasks.Portal.Push do
   defp route(:local), do: "this Mac's credentials"
   defp route(:relay), do: "the push relay"
   defp route(nil), do: "no"
+
+  # Without the user and password a relay URL may carry.
+  defp relay do
+    case Push.relay_url() do
+      nil -> "off"
+      url -> url |> URI.parse() |> Map.put(:userinfo, nil) |> URI.to_string()
+    end
+  end
 
   defp config! do
     case Host.load_config() do
@@ -68,9 +76,9 @@ defmodule Mix.Tasks.Portal.Push do
 
   defp test(config, tokens, path) do
     shell = Mix.shell()
-    platforms = Push.start()
+    routes = Push.start()
 
-    if platforms == [],
+    if routes == %{},
       do:
         Mix.raise(
           "No push credentials and the push relay is off: see the README's Notifications."
@@ -86,7 +94,7 @@ defmodule Mix.Tasks.Portal.Push do
           entries
           |> Enum.with_index(1)
           |> Enum.flat_map(fn {entry, n} ->
-            send_test(shell, entry, n, platforms, Map.put(payload, :data, data))
+            send_test(shell, entry, n, routes, Map.put(payload, :data, data))
           end)
 
         {room, kept}
@@ -101,11 +109,11 @@ defmodule Mix.Tasks.Portal.Push do
   end
 
   # The token is kept unless the push service says it is gone.
-  defp send_test(shell, entry, n, platforms, payload) do
+  defp send_test(shell, entry, n, routes, payload) do
     label = "#{entry.platform} phone #{n}"
 
-    if entry.platform in platforms do
-      tested(shell, label, entry, Push.send(entry.token, entry.platform, payload))
+    if Map.has_key?(routes, entry.platform) do
+      tested(shell, label, entry, Push.send(entry.token, entry.platform, payload, routes))
     else
       shell.info("#{label}: skipped (no #{entry.platform} credentials, push relay off)")
       [entry]

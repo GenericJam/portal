@@ -40,6 +40,7 @@ defmodule Mix.Portal.Push do
   @type platform :: :android | :ios
   @type token :: %{platform: platform(), token: String.t(), seen: integer()}
   @type tokens :: %{String.t() => [token()]}
+  @type routes :: %{optional(platform()) => :local | :relay}
 
   @callback available() :: [platform()]
   @callback send(String.t(), platform(), map()) :: :ok | {:error, term()}
@@ -53,6 +54,7 @@ defmodule Mix.Portal.Push do
   @max_title 200
   @max_body 1000
   @max_value 256
+  @max_request 8192
   @data_keys ["machine", "sid", "kind", "notice"]
   @relay_timeout 15_000
 
@@ -115,24 +117,23 @@ defmodule Mix.Portal.Push do
   end
 
   @doc """
-  How this Mac pushes to each platform: `:local` with its own credentials
-  (`credentials/1`, or the stand-in sender's platforms), else `:relay` when
-  the relay is on. A platform it can't push to is left out.
+  How this Mac would push to each platform: `:local` with its own
+  credentials (`credentials/1`, or the stand-in sender's platforms), else
+  `:relay` when the relay is on. A platform it can't push to is left out.
   """
-  @spec routes() :: %{optional(platform()) => :local | :relay}
+  @spec routes() :: routes()
   def routes do
-    local = local_platforms()
+    case Application.get_env(:portal, :push_sender) do
+      nil -> dir() |> credentials() |> platforms() |> routes()
+      sender -> routes(sender.available())
+    end
+  end
+
+  defp routes(local) do
     relay? = relay_url() != nil
 
     for platform <- [:android, :ios], platform in local or relay?, into: %{} do
       {platform, if(platform in local, do: :local, else: :relay)}
-    end
-  end
-
-  defp local_platforms do
-    case Application.get_env(:portal, :push_sender) do
-      nil -> dir() |> credentials() |> platforms()
-      sender -> sender.available()
     end
   end
 
@@ -141,24 +142,31 @@ defmodule Mix.Portal.Push do
   def available, do: platforms(routes())
 
   @doc """
-  Configures `mob_push` with the local credentials and starts it, so
-  `send/3` works: the platforms it can push to (`available/0`).
+  Configures `mob_push` with the local credentials and starts it: the
+  routes `send/4` takes. A platform `mob_push` can't push to for want of
+  credentials, or because it didn't start, goes through the relay.
   """
-  @spec start() :: [platform()]
+  @spec start() :: routes()
   def start do
-    if Application.get_env(:portal, :push_sender) == nil, do: start_mob_push(credentials())
-    available()
+    case Application.get_env(:portal, :push_sender) do
+      nil -> routes(start_mob_push(credentials()))
+      sender -> routes(sender.available())
+    end
   end
 
-  defp start_mob_push(credentials) when credentials == %{}, do: :ok
+  defp start_mob_push(credentials) when credentials == %{}, do: []
 
   defp start_mob_push(credentials) do
     if config = credentials[:android], do: Application.put_env(:mob_push, :fcm, config)
     if config = credentials[:ios], do: Application.put_env(:mob_push, :apns, config)
 
     case Application.ensure_all_started(:mob_push) do
-      {:ok, _apps} -> :ok
-      {:error, reason} -> Logger.error("Push: mob_push didn't start: #{inspect(reason)}")
+      {:ok, _apps} ->
+        platforms(credentials)
+
+      {:error, reason} ->
+        Logger.error("Push: mob_push didn't start: #{inspect(reason)}")
+        []
     end
   end
 
@@ -167,13 +175,13 @@ defmodule Mix.Portal.Push do
   # ── sending ──
 
   @doc """
-  Sends `payload` (`%{title, body, data}`) to the phone with `token`: with
-  local credentials for `platform`, else through the relay. Never raises:
-  a failure is `{:error, reason}`.
+  Sends `payload` (`%{title, body, data}`) to the phone with `token`, the
+  way `routes` (from `start/0`) says: with local credentials, else through
+  the relay. Never raises: a failure is `{:error, reason}`.
   """
-  @spec send(String.t(), platform(), map()) :: :ok | {:error, term()}
-  def send(token, platform, payload) do
-    if platform in local_platforms(),
+  @spec send(String.t(), platform(), map(), routes()) :: :ok | {:error, term()}
+  def send(token, platform, payload, routes) do
+    if routes[platform] == :local,
       do: send_local(token, platform, payload),
       else: relay(token, platform, payload)
   catch
@@ -198,6 +206,8 @@ defmodule Mix.Portal.Push do
     end
   end
 
+  # The request, at most @max_request bytes: the body is cut further when
+  # JSON's escapes make it longer.
   defp relay_body(token, platform, payload) do
     data =
       for {key, value} <- Map.get(payload, :data, %{}),
@@ -205,14 +215,30 @@ defmodule Mix.Portal.Push do
           into: %{},
           do: {key, truncate(value, @max_value)}
 
-    JSON.encode!(%{
+    fields = %{
       v: 1,
       platform: Atom.to_string(platform),
       token: token,
       title: truncate(Map.get(payload, :title, ""), @max_title),
-      body: truncate(Map.get(payload, :body, ""), @max_body),
       data: data
-    })
+    }
+
+    fit(fields, truncate(Map.get(payload, :body, ""), @max_body))
+  end
+
+  defp fit(fields, body) do
+    json = JSON.encode!(Map.put(fields, :body, body))
+    over = byte_size(json) - @max_request
+
+    if over <= 0 or body == "" do
+      json
+    else
+      # The body loses its share of the excess: its bytes as the JSON has them.
+      size = byte_size(body)
+      escaped = byte_size(JSON.encode!(body)) - 2
+      keep = size - div(over * size + escaped - 1, escaped)
+      fit(fields, if(keep > byte_size("…"), do: truncate(body, keep), else: ""))
+    end
   end
 
   @doc """

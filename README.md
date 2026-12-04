@@ -75,24 +75,25 @@ its own once it is paired. While a registered phone can be pushed to, the
 host keeps asking omp every 5 s even with no phone connected. Tapping a
 notification opens that session.
 
-**Through the push relay, out of the box.** A Mac without push credentials
-sends its pushes through the app author's relay at
+**Through the push relay, out of the box.** For each platform it has no push
+credentials for, the Mac sends its pushes through the app author's relay at
 `https://genericjam.com/portal/push`, which holds the app's FCM and APNs
 credentials and works for Portal as published (TestFlight, App Store,
 release builds). The relay sees each push in transit: the notification's
-title and text, the phone's push token, and the ids (pairing room, session)
-that let a tap open the session. It passes them on to FCM or APNs and keeps
-none of it: no log or store of tokens or text, only in-memory rate limit
-counters (30 pushes a minute per phone). A token the relay reports as gone
-is dropped.
-`PORTAL_PUSH_RELAY=off` turns the relay off; `PORTAL_PUSH_RELAY=<url>`
-points the host at another relay.
+title and text, the phone's push token, and the ids that let a tap open the
+session (pairing room, session, notice and its kind). It passes them on to
+FCM or APNs and keeps none of it: no log or store of tokens or text, only
+in-memory rate limit counters (30 pushes a minute per phone). A token the
+relay reports as gone is dropped. `PORTAL_PUSH_RELAY=off` turns the relay
+off; `PORTAL_PUSH_RELAY=<url>` points the host at another relay.
 
 **Your own credentials (optional).** For a build of your own (a development
 build gets sandbox APNs tokens the relay can't push to), put credentials on
-the Mac. A platform with credentials uses them instead of the relay; when
-your APNs credentials call an iPhone's token bad (a TestFlight build's
-production token sent to sandbox), that push goes through the relay.
+the Mac. A platform with credentials uses them instead of the relay, for
+every phone: when your APNs credentials call an iPhone's token bad (a
+TestFlight build's production token sent to sandbox), that push goes
+through the relay, but your FCM credentials can't push to a phone running
+the published Android app, so leave them out when you use that.
 
 The credentials live in `~/.config/portal/push/` (`$PORTAL_PUSH_DIR`
 overrides it), never in this repo. The host reads them when it starts, so
