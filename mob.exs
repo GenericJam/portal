@@ -39,7 +39,15 @@ config :mob_dev,
   # built app's Info.plist as UIApplicationSupportsMultipleScenes. iOS only;
   # Android ignores it. The per-window navigation needs a mob release with
   # Mob.Scene (not released yet, mob#184): keep false until then.
-  multi_window: false
+  multi_window: false,
+
+  # mix mob.publish --ios uploads to App Store Connect app "PortalAgent"
+  # (id 6843030962, team Q89CW299G8) with this API key (the team's).
+  app_store_connect: [
+    key_id: "9GQ2L259B6",
+    issuer_id: "38bd5c33-223a-44fb-9a94-5237205e3cd3",
+    key_path: "~/.appstoreconnect/AuthKey_9GQ2L259B6.p8"
+  ]
 
 # Activated capability plugins (the packages added in mix.exs). Each contributes
 # its native code, permissions, and any demo screens at build time. Drop a name
