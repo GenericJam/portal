@@ -11,25 +11,46 @@ draws native SwiftUI and Jetpack Compose views. The design comes from
 
 ## What it does
 
-- **Pair with a machine once.** On the Mac, `mix portal.pair` shows a QR code
-  and four check words. Scan the code in Portal and pair only when the phone
+- **Pair with a computer once.** In omp, `/portal pair` shows a QR code and
+  four check words. Scan the code in Portal and pair only when the phone
   shows the same words. Portal confirms with Face ID or a fingerprint when the
   phone has one.
 - **Stay connected to several machines at once.** Each paired machine is listed
   with its own sessions: machine first, then session.
 - **Open a running session** from the machine's list, **resume a saved one**,
   or **start a new one** in a recent folder with an optional first message.
-  Resumed and new sessions open in a Rex tab on the Mac, so they are there at
-  the desk too.
+  Resumed and new sessions open in a Rex tab when Rex is running, so they are
+  there at the desk too; otherwise the computer runs them in the background.
 - **Join by link.** Paste or scan any omp Collab link. Nothing connects until
   you confirm it. A full link can prompt the agent, so Portal warns about it.
 - **Read the transcript the way omp shows it.** Thinking is collapsed to one
   line, tool calls are folded per group, and replies and running steps stay
   visible. `[expand all]` and `[collapse all]` toggle every chunk.
 
-## On the Mac
+## On your computer
 
-You need omp, Rex (running) and this checkout.
+The computer side is an omp plugin,
+[omp-portal](https://github.com/GenericJam/omp-portal). It needs only omp
+(macOS or Linux):
+
+```sh
+omp plugin install github:GenericJam/omp-portal
+```
+
+Then, in omp: `/portal pair` (scan the QR in Portal, check the words) and
+`/portal host install` (runs the host now and at every login). Setup turns on
+omp's `collab.autoStart: control`, so every new omp session is reachable from
+the phone without `/collab`. `notify_phone` comes with the plugin, and pushes
+go through the push relay. See its README for every command.
+
+## On the Mac, from this checkout (development)
+
+The plugin speaks the same protocol and uses the same files as the Elixir
+host in this checkout (`lib/mix/`), which stays for development: local push
+credentials (sandbox APNs for dev builds) need it. Shared test vectors keep the
+two in step (`test/fixtures/omp_plugin/`). Don't run both at once: the plugin's
+host refuses to start while this one serves `~/.config/portal`. You need omp,
+Rex (running) and this checkout.
 
 ```bash
 mix portal.pair                 # the pairing QR and check words (made once, kept in ~/.config/portal)
@@ -202,12 +223,14 @@ mix portal.push          # per platform: own credentials or the relay; how many 
 mix portal.push --test   # send "Portal test" to every registered phone
 ```
 
-**Let the agent notify you.** `priv/omp/portal-notify.ts` is an omp
-extension with the tool `notify_phone`. The agent uses it when you asked to
-be pinged, when a long task finished while you may be away, or when it needs
-you. Sessions Portal starts load it on their own. For your other omp
-sessions, add it to omp's config (`~/.omp/agent/config.yml`), with the
-absolute path of this checkout:
+**Let the agent notify you.** The agent uses omp's `notify_phone` tool when
+you asked to be pinged, when a long task finished while you may be away, or
+when it needs you. The omp-portal plugin brings it to every omp session on a
+paired computer. With the Elixir host in this checkout instead,
+`priv/omp/portal-notify.ts` is the same tool as a lone extension: sessions
+Portal starts load it on their own; for your other omp sessions, add it to
+omp's config (`~/.omp/agent/config.yml`) with the absolute path of this
+checkout (not together with the plugin, which would register it twice):
 
 ```yaml
 extensions:
