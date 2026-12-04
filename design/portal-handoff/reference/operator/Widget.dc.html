@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator front: slider widget</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/clarity/styles.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:"Stack Sans Headline","Stack Sans",ui-sans-serif,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+button{font-family:inherit;color:inherit;background:none;border-radius:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; background: var(--ivory); color: var(--onyx); font-family: var(--font-sans); font-weight: 300">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="Library.dc.html" aria-label="Back to the library" style="width: 48px; height: 48px; box-sizing: border-box; border: 1px solid var(--onyx); display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M15 5 L8 12 L15 19"></path></svg>
+    </a>
+    <div style="font-size: 14px; font-weight: 500; color: #6b6767">Component library</div>
+  </div>
+
+  <h1 style="margin: 28px 0 0; font-size: 44px; font-weight: 200; line-height: 1.1; letter-spacing: -0.01em">Slider</h1>
+  <p style="margin: 12px 0 0; font-size: 17px; font-weight: 300; line-height: 1.35">A range input with a draggable thumb. This is the live widget, not a picture of it.</p>
+
+  <div style="margin-top: 28px; box-sizing: border-box; border: 1px solid var(--onyx); padding: 28px 20px 24px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 400">
+      <span>Volume</span>
+      <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px">40</span>
+    </div>
+    <div style="margin-top: 28px; position: relative; height: 24px">
+      <div style="position: absolute; left: 0; right: 0; top: 11px; height: 2px; background: var(--silver)"></div>
+      <div style="position: absolute; left: 0; width: 40%; top: 10px; height: 4px; background: var(--onyx)"></div>
+      <div style="position: absolute; left: 40%; top: 0; width: 24px; height: 24px; margin-left: -12px; background: var(--onyx)"></div>
+    </div>
+    <div style="margin-top: 8px; display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6b6767">
+      <span>0</span><span>100</span>
+    </div>
+  </div>
+
+  <div style="margin-top: 24px; border-top: 1px solid var(--onyx)">
+    <div style="min-height: 48px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--silver); font-size: 17px"><span>Source</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6b6767">components/slider.ex</span></div>
+    <div style="min-height: 48px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--silver); font-size: 17px"><span>Options</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #6b6767">min, max, step, color</span></div>
+  </div>
+
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 14px; font-weight: 400; line-height: 1.35; color: #6b6767">The agent copies this screen into your front and waits for your screen lock before it goes live.</div>
+    <button type="button" style="min-height: 56px; background: var(--onyx); color: var(--ivory); border: 1px solid var(--onyx); font-size: 18px; font-weight: 400">Use this</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "operator-terminal",
+  "note": "Direction A. Starting point only; hex values originated from a design system the owner says does not apply to this app.",
+  "color": {
+    "front": "#FFFAF4",
+    "back": "#282424",
+    "textOnFront": "#282424",
+    "textOnBack": "#FFFAF4",
+    "mutedOnFront": "#6b6767",
+    "mutedOnBack": "#909090",
+    "accent": "#5FACBE",
+    "accentFill": "#295A65",
+    "ruleOnBack": "rgba(255,250,244,0.2)",
+    "ruleStrongOnBack": "rgba(255,250,244,0.35)",
+    "ruleOnFront": "#E3E3E3"
+  },
+  "font": {
+    "ui": { "family": "Stack Sans Headline", "weights": [200, 300, 400, 500] },
+    "terminal": { "family": "JetBrains Mono", "weights": [300, 400, 500], "size": 14, "meta": 12 }
+  },
+  "shape": { "radius": 0, "border": 1 },
+  "space": { "pagePadding": 16, "touchMin": 48 },
+  "toolCallMarker": "8px square in accent, not a glyph"
+}

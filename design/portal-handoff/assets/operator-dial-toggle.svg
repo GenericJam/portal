@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" stroke="#282424" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Open the terminal">
+  <g transform="translate(4 4)">
+    <circle cx="60" cy="60" r="54"/>
+    <circle cx="60" cy="22" r="6" fill="#282424" stroke="none"/>
+    <circle cx="22" cy="60" r="6" fill="#282424" stroke="none"/>
+    <circle cx="60" cy="98" r="6" fill="#282424" stroke="none"/>
+    <circle cx="92.9" cy="41" r="6" fill="#282424" stroke="none"/>
+    <path d="M50 48 L64 60 L50 72"/>
+  </g>
+</svg>

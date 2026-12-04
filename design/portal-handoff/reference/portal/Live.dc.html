@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal: live session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+button{font-family:inherit;color:inherit;border-radius:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5; overflow: hidden">
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 8px 8px 8px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a2e35">
+    <div style="min-width: 0">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 500"><span style="width: 8px; height: 8px; background: #7cc4d6; flex-shrink: 0"></span>api-refactor</div>
+      <div style="font-size: 12px; color: #9aa0ab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">studio-mac · ~/code/billing · live</div>
+    </div>
+    <a href="Sessions.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400">[leave]</a>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 6px">
+
+    <div style="display: flex; justify-content: flex-end">
+      <button type="button" onClick="{{ toggleAll }}" style="min-height: 44px; padding: 0 4px; background: none; border: none; font-size: 12px; color: #9aa0ab">{{ allLabel }}</button>
+    </div>
+
+    <div style="display: flex; gap: 10px; font-weight: 400; padding-bottom: 6px">
+      <span style="color: #7cc4d6">›</span>
+      <span>rename Invoice.total to grand_total and fix the callers</span>
+    </div>
+
+    <div>
+      <button type="button" onClick="{{ toggleT1 }}" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0; background: none; border: none; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px; color: #9aa0ab">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; transform: {{ rotT1 }}"><path d="M9 5 L16 12 L9 19"></path></svg>
+        <span style="font-style: italic; flex-shrink: 0">thinking</span>
+        <sc-if value="{{ nt1 }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">a plain rename will break pattern matches</span></sc-if>
+        <span style="margin-left: auto; font-size: 12px; flex-shrink: 0">12s</span>
+      </button>
+      <sc-if value="{{ t1 }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 0 0 10px 22px; font-size: 13px; line-height: 1.65; font-style: italic; color: #9aa0ab">
+          <div>Invoice.total is read in the report module and in two templates, so a plain rename will break pattern matches.</div>
+          <div style="margin-top: 8px">Grep for the key and for the dot access first, then edit the struct, then each caller, then run the suite to catch anything dynamic.</div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div>
+      <button type="button" onClick="{{ toggleK1 }}" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0; background: none; border: none; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px; color: #dfe2e8">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: #9aa0ab; transform: {{ rotK1 }}"><path d="M9 5 L16 12 L9 19"></path></svg>
+        <span style="width: 8px; height: 8px; background: #7cc4d6; flex-shrink: 0"></span>
+        <span style="font-weight: 500; flex-shrink: 0">3 tool calls</span>
+        <sc-if value="{{ nk1 }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #9aa0ab">grep, edit, edit</span></sc-if>
+      </button>
+      <sc-if value="{{ k1 }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 0 0 10px 22px; display: flex; flex-direction: column; gap: 4px; font-size: 13px">
+          <div><span style="font-weight: 500">grep</span> <span style="color: #9aa0ab">total</span></div>
+          <div style="padding-left: 12px; color: #9aa0ab">└ 11 matches in 6 files</div>
+          <div style="margin-top: 4px"><span style="font-weight: 500">edit</span> <span style="color: #9aa0ab">lib/billing/invoice.ex</span></div>
+          <div style="padding-left: 12px; color: #9aa0ab">└ +2 −2</div>
+          <div style="margin-top: 4px"><span style="font-weight: 500">edit</span> <span style="color: #9aa0ab">lib/billing/report.ex</span></div>
+          <div style="padding-left: 12px; color: #9aa0ab">└ +3 −3</div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="color: #c3c7cf; line-height: 1.6; padding: 4px 0">Renamed total to grand_total in 6 files. The suite is running now.</div>
+
+    <div>
+      <button type="button" onClick="{{ toggleT2 }}" style="width: 100%; min-height: 44px; box-sizing: border-box; padding: 0; background: none; border: none; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px; color: #9aa0ab">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; transform: {{ rotT2 }}"><path d="M9 5 L16 12 L9 19"></path></svg>
+        <span style="font-style: italic; flex-shrink: 0">thinking</span>
+        <sc-if value="{{ nt2 }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">check for dynamic field access</span></sc-if>
+        <span style="margin-left: auto; font-size: 12px; flex-shrink: 0">4s</span>
+      </button>
+      <sc-if value="{{ t2 }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 0 0 10px 22px; font-size: 13px; line-height: 1.65; font-style: italic; color: #9aa0ab">Static callers are done. A dynamic access such as Map.get(invoice, :total) would not show up in the grep, so the tests are the real check here.</div>
+      </sc-if>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px; padding-top: 4px">
+      <span style="width: 8px; height: 8px; margin-top: 7px; border: 1px solid #7cc4d6; box-sizing: border-box; flex-shrink: 0"></span>
+      <div><span style="font-weight: 500">bash</span> <span style="color: #9aa0ab">mix test</span><div style="color: #9aa0ab">└ running · 14s</div></div>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 8px 16px; display: flex; justify-content: space-between; border-top: 1px solid #2a2e35; font-size: 12px; color: #9aa0ab">
+    <span>~/code/billing · main</span>
+    <span>ctx 31% · host model</span>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box; border: 1px solid #3a3f48; padding: 0 12px">
+      <span style="color: #7cc4d6">›</span>
+      <label for="p" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Prompt the host</label>
+      <input id="p" type="text" placeholder="steer or follow up" style="flex: 1; min-width: 0; height: 44px; background: none; border: none; outline: none; color: #dfe2e8; font-family: inherit; font-size: 14px; font-weight: 300">
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button type="button" style="flex: 1; min-height: 48px; background: none; border: 1px solid #3a3f48; font-size: 14px; font-weight: 400">[attach]</button>
+      <button type="button" style="flex: 1; min-height: 48px; background: none; border: 1px solid #e3b25c; color: #e3b25c; font-size: 14px; font-weight: 500">[stop]</button>
+      <button type="button" style="flex: 1; min-height: 48px; background: #dfe2e8; color: #121417; border: 1px solid #dfe2e8; font-size: 14px; font-weight: 500">[send]</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { t1: false, k1: false, t2: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const all = s.t1 && s.k1 && s.t2;
+    const rot = (o) => (o ? 'rotate(90deg)' : 'rotate(0deg)');
+    return {
+      t1: s.t1, nt1: !s.t1, rotT1: rot(s.t1),
+      k1: s.k1, nk1: !s.k1, rotK1: rot(s.k1),
+      t2: s.t2, nt2: !s.t2, rotT2: rot(s.t2),
+      toggleT1: () => this.setState((p) => ({ t1: !p.t1 })),
+      toggleK1: () => this.setState((p) => ({ k1: !p.k1 })),
+      toggleT2: () => this.setState((p) => ({ t2: !p.t2 })),
+      allLabel: all ? '[collapse all]' : '[expand all]',
+      toggleAll: () => this.setState({ t1: !all, k1: !all, t2: !all })
+    };
+  }
+}
+</script>
+</body>
+</html>

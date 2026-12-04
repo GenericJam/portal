@@ -1,0 +1,33 @@
+{
+  "name": "operator-calm",
+  "note": "Direction B. Starting point only; hex values originated from a design system the owner says does not apply to this app.",
+  "color": {
+    "page": "#FFFAF4",
+    "surface": "#F5EEE2",
+    "text": "#282424",
+    "muted": "#6b6767",
+    "accent": "#295A65",
+    "onAccent": "#FFFAF4",
+    "outline": "#BABABA",
+    "rule": "#E3E3E3"
+  },
+  "font": {
+    "family": "Stack Sans Headline",
+    "fallback": "ui-sans-serif, system-ui, sans-serif",
+    "weights": { "extraLight": 200, "light": 300, "regular": 400, "medium": 500 },
+    "usage": {
+      "display": "200 at 40-44px, tracking -0.01em",
+      "body": "300 at 17-18px, line-height 1.35-1.4",
+      "label": "400-500 at 14px"
+    },
+    "note": "Loaded from Google Fonts in the mockups. Bundle font files for the native app and verify licensing."
+  },
+  "shape": {
+    "radiusCard": 16,
+    "radiusPill": 22,
+    "radiusComposer": 28,
+    "radiusBubble": "18 18 4 18",
+    "iconButton": 48
+  },
+  "space": { "pagePadding": 20, "touchMin": 48, "gap": 12 }
+}

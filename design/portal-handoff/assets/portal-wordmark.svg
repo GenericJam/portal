@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="100" viewBox="0 0 288 100" fill="none" role="img" aria-label="portal">
+  <!-- Text uses JetBrains Mono 300. Convert to outlines before shipping so it does not depend on the font being installed. -->
+  <g font-family="JetBrains Mono, ui-monospace, Menlo, monospace" font-weight="300" font-size="80" fill="#dfe2e8" letter-spacing="-1.6">
+    <text x="0" y="72">p</text>
+    <text x="96" y="72">rtal</text>
+  </g>
+  <ellipse cx="72" cy="52" rx="15" ry="26" stroke="#7cc4d6" stroke-width="5"/>
+  <ellipse cx="72" cy="52" rx="7" ry="15" stroke="#7cc4d6" stroke-width="2.5" opacity="0.6"/>
+</svg>

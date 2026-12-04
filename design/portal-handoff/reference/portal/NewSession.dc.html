@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal: new session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+button{font-family:inherit;color:inherit;border-radius:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5; overflow: hidden">
+
+  <div style="height: 64px; flex-shrink: 0; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a2e35">
+    <a href="Sessions.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400">[back]</a>
+    <span style="padding-right: 8px; font-size: 14px; font-weight: 400">New session</span>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 24px 16px 0">
+    <div style="font-size: 12px; color: #9aa0ab">Starts on</div>
+    <div style="margin-top: 2px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 400"><span style="width: 8px; height: 8px; background: #7cc4d6"></span>studio-mac</div>
+
+    <div style="margin-top: 28px; font-size: 12px; font-weight: 500; color: #9aa0ab">Directory</div>
+    <div style="margin-top: 8px; border-top: 1px solid #2a2e35">
+      <button type="button" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 4px; background: none; border: none; border-bottom: 1px solid #2a2e35; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 14px; font-weight: 400">
+        <span style="width: 16px; height: 16px; box-sizing: border-box; border: 1px solid #7cc4d6; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 4px; background: #7cc4d6"></span></span>~/code/billing
+      </button>
+      <button type="button" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 4px; background: none; border: none; border-bottom: 1px solid #2a2e35; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 14px; font-weight: 300">
+        <span style="width: 16px; height: 16px; box-sizing: border-box; border: 1px solid #9aa0ab; border-radius: 8px; flex-shrink: 0"></span>~/code/site
+      </button>
+      <button type="button" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 4px; background: none; border: none; border-bottom: 1px solid #2a2e35; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 14px; font-weight: 300">
+        <span style="width: 16px; height: 16px; box-sizing: border-box; border: 1px solid #9aa0ab; border-radius: 8px; flex-shrink: 0"></span>~/code/dotfiles
+      </button>
+      <button type="button" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 4px; background: none; border: none; border-bottom: 1px solid #2a2e35; text-align: left; font-size: 14px; font-weight: 300; color: #9aa0ab">[browse other folders]</button>
+    </div>
+
+    <div style="margin-top: 28px; font-size: 12px; font-weight: 500; color: #9aa0ab">First message, optional</div>
+    <div style="margin-top: 8px; box-sizing: border-box; border: 1px solid #3a3f48; padding: 8px 12px; min-height: 88px">
+      <label for="f" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">First message</label>
+      <textarea id="f" placeholder="what should it work on" style="width: 100%; min-height: 72px; background: none; border: none; outline: none; resize: none; color: #dfe2e8; font-family: inherit; font-size: 14px; font-weight: 300; line-height: 1.5"></textarea>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 12px 16px 24px">
+    <a href="Live.dc.html" style="min-height: 56px; box-sizing: border-box; background: #7cc4d6; color: #121417; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500">[start session]</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

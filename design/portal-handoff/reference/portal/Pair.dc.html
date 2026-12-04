@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal: pair a machine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5; overflow: hidden">
+
+  <div style="height: 64px; flex-shrink: 0; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a2e35">
+    <a href="Machines.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400">[back]</a>
+    <span style="padding-right: 8px; font-size: 14px; font-weight: 400">Pair a machine</span>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 24px 16px 0">
+    <div style="font-size: 14px; line-height: 1.6; color: #c3c7cf">Show the pairing code on your computer, then point the camera at it.</div>
+
+    <div style="margin: 24px auto 0; width: 280px; height: 280px; position: relative; background: #1a1d22">
+      <svg width="280" height="280" viewBox="0 0 280 280" fill="none" stroke="#7cc4d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M24 64 V32 A8 8 0 0 1 32 24 H64"></path>
+        <path d="M216 24 H248 A8 8 0 0 1 256 32 V64"></path>
+        <path d="M256 216 V248 A8 8 0 0 1 248 256 H216"></path>
+        <path d="M64 256 H32 A8 8 0 0 1 24 248 V216"></path>
+      </svg>
+      <div style="position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 12px; color: #9aa0ab">looking for a code</div>
+    </div>
+
+    <div style="margin-top: 28px; box-sizing: border-box; border: 1px solid #3a3f48; padding: 16px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: #7cc4d6"><span style="width: 8px; height: 8px; background: #7cc4d6"></span>Code found</div>
+      <div style="margin-top: 6px; font-size: 18px; font-weight: 400">studio-mac</div>
+      <div style="margin-top: 12px; font-size: 12px; color: #9aa0ab">Check these words match your computer</div>
+      <div style="margin-top: 2px; font-size: 16px; font-weight: 400">river · copper · nine</div>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 8px">
+    <a href="Machines.dc.html" style="min-height: 56px; box-sizing: border-box; background: #7cc4d6; color: #121417; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500">[pair]</a>
+    <a href="Machines.dc.html" style="min-height: 56px; box-sizing: border-box; border: 1px solid #3a3f48; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 400">[cancel]</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

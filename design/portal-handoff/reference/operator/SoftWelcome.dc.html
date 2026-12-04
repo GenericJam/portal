@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator calm: welcome</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/clarity/styles.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Stack Sans Headline","Stack Sans",ui-sans-serif,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px 20px; display: flex; flex-direction: column; background: var(--ivory); color: var(--onyx); font-family: var(--font-sans); font-weight: 300">
+
+  <div style="margin-top: 24px">
+    <svg width="72" height="72" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Operator" style="color: var(--cobalt-bg)">
+      <g transform="translate(4 4)">
+        <circle cx="60" cy="60" r="56"></circle>
+        <circle cx="79" cy="92.9" r="7"></circle><circle cx="60" cy="98" r="7"></circle><circle cx="41" cy="92.9" r="7"></circle>
+        <circle cx="27.1" cy="79" r="7"></circle><circle cx="22" cy="60" r="7"></circle><circle cx="27.1" cy="41" r="7"></circle>
+        <circle cx="41" cy="27.1" r="7"></circle><circle cx="60" cy="22" r="7"></circle><circle cx="79" cy="27.1" r="7"></circle>
+        <circle cx="92.9" cy="41" r="7"></circle>
+        <path d="M108.3 72.9 L121.8 76.6" stroke-width="6"></path>
+        <path d="M52 50 L64 60 L52 70"></path><path d="M68 72 L80 72"></path>
+      </g>
+    </svg>
+  </div>
+
+  <h1 style="margin: 32px 0 0; font-size: 44px; font-weight: 200; line-height: 1.1; letter-spacing: -0.01em">What should this app become?</h1>
+  <p style="margin: 16px 0 0; font-size: 18px; font-weight: 300; line-height: 1.4">Describe a screen and the agent builds it on your phone. Nothing goes live until you approve it.</p>
+
+  <div style="margin-top: 36px; display: flex; flex-direction: column; gap: 12px">
+    <a href="SoftChat.dc.html" style="min-height: 88px; box-sizing: border-box; padding: 16px 20px; border-radius: 16px; background: var(--cobalt-bg); color: var(--ivory); display: flex; flex-direction: column; justify-content: center">
+      <span style="font-size: 22px; font-weight: 300">Talk to the agent</span>
+      <span style="margin-top: 2px; font-size: 14px; font-weight: 400">Ask for a screen, a game, a tool</span>
+    </a>
+    <a href="SoftLibrary.dc.html" style="min-height: 88px; box-sizing: border-box; padding: 16px 20px; border-radius: 16px; background: var(--parchment); display: flex; flex-direction: column; justify-content: center">
+      <span style="font-size: 22px; font-weight: 300">Browse the library</span>
+      <span style="margin-top: 2px; font-size: 14px; font-weight: 400; color: #6b6767">75 widgets to start from</span>
+    </a>
+  </div>
+
+  <div style="margin-top: 32px; font-size: 14px; font-weight: 500; color: #6b6767">Try asking</div>
+  <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px">
+    <a href="SoftChat.dc.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 22px; border: 1px solid var(--zinc); display: flex; align-items: center; font-size: 16px">A habit tracker</a>
+    <a href="SoftChat.dc.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 22px; border: 1px solid var(--zinc); display: flex; align-items: center; font-size: 16px">A dice roller</a>
+    <a href="SoftChat.dc.html" style="min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: 22px; border: 1px solid var(--zinc); display: flex; align-items: center; font-size: 16px">Purple slider</a>
+  </div>
+
+  <div style="margin-top: auto; font-size: 14px; font-weight: 400; color: #6b6767">Operator 1.3.1</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

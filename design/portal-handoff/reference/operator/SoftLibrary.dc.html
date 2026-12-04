@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator calm: library</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/clarity/styles.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Stack Sans Headline","Stack Sans",ui-sans-serif,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+button{font-family:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px 20px 0; display: flex; flex-direction: column; background: var(--ivory); color: var(--onyx); font-family: var(--font-sans); font-weight: 300; overflow: hidden">
+
+  <div style="display: flex; align-items: center; gap: 12px; min-height: 56px">
+    <a href="SoftWelcome.dc.html" aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; background: var(--parchment); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 200; letter-spacing: -0.01em">Library</h1>
+  </div>
+
+  <div style="margin-top: 12px; display: flex; align-items: center; gap: 10px; min-height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 26px; background: var(--parchment)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M16 16 L20 20"></path></svg>
+    <label for="s" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search widgets</label>
+    <input id="s" type="text" placeholder="Search 75 widgets" style="flex: 1; min-width: 0; height: 48px; background: none; border: none; outline: none; font-family: inherit; font-size: 17px; font-weight: 300; color: var(--onyx)">
+  </div>
+
+  <div style="margin-top: 12px; display: flex; gap: 8px">
+    <button type="button" style="min-height: 44px; padding: 0 18px; border: none; border-radius: 22px; background: var(--onyx); color: var(--ivory); font-size: 16px; font-weight: 400">Components</button>
+    <button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid var(--zinc); border-radius: 22px; background: none; font-size: 16px; font-weight: 300">Phone</button>
+  </div>
+
+  <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="96" height="24" viewBox="0 0 96 24" aria-hidden="true"><rect x="0" y="11" width="96" height="2" rx="1" fill="#BABABA"></rect><rect x="0" y="10" width="40" height="4" rx="2" fill="#295A65"></rect><circle cx="40" cy="12" r="10" fill="#295A65"></circle></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">Slider</div>
+    </a>
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="80" height="64" viewBox="0 0 80 64" aria-hidden="true"><rect x="0" y="4" width="80" height="14" rx="4" fill="#BABABA"></rect><rect x="0" y="25" width="80" height="14" rx="4" fill="#BABABA"></rect><rect x="0" y="46" width="52" height="14" rx="4" fill="#295A65"></rect></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">Accordion</div>
+    </a>
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="80" height="56" viewBox="0 0 80 56" aria-hidden="true"><rect x="0" y="0" width="80" height="56" rx="8" fill="#FFFAF4"></rect><rect x="12" y="14" width="40" height="6" rx="3" fill="#295A65"></rect><rect x="12" y="28" width="56" height="5" rx="2.5" fill="#BABABA"></rect></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">Alert</div>
+    </a>
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><g fill="#BABABA"><circle cx="12" cy="12" r="5"></circle><circle cx="36" cy="12" r="5"></circle><circle cx="60" cy="12" r="5"></circle><circle cx="12" cy="36" r="5"></circle><circle cx="36" cy="36" r="5"></circle><circle cx="60" cy="36" r="5"></circle><circle cx="12" cy="60" r="5"></circle></g><circle cx="36" cy="60" r="6" fill="#295A65"></circle></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">Date picker</div>
+    </a>
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="80" height="60" viewBox="0 0 80 60" aria-hidden="true"><rect x="0" y="8" width="80" height="48" rx="10" fill="#BABABA"></rect><circle cx="40" cy="32" r="14" fill="#FFFAF4"></circle><circle cx="40" cy="32" r="8" fill="#295A65"></circle></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">Camera</div>
+    </a>
+
+    <a href="SoftLibrary.dc.html" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 112px; border-radius: 16px; background: var(--parchment); display: flex; align-items: center; justify-content: center">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#295A65" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M4 18 V6 A2 2 0 0 1 6 4 H18 M46 4 H58 A2 2 0 0 1 60 6 V18 M60 46 V58 A2 2 0 0 1 58 60 H46 M18 60 H6 A2 2 0 0 1 4 58 V46"></path><path d="M18 32 H46" stroke="#BABABA"></path></svg>
+      </div>
+      <div style="font-size: 17px; font-weight: 400; padding: 0 4px">QR scanner</div>
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

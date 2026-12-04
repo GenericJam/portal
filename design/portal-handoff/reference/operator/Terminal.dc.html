@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator back: terminal</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/clarity/styles.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:"Stack Sans Headline","Stack Sans",ui-sans-serif,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+button{font-family:inherit;color:inherit;background:none;border-radius:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--onyx); color: var(--ivory); font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5">
+
+  <div style="height: 64px; box-sizing: border-box; padding: 0 8px 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); flex-shrink: 0">
+    <a href="Welcome.dc.html" style="min-height: 48px; display: flex; align-items: center; font-weight: 400">[frontend]</a>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <svg width="20" height="20" viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square" aria-hidden="true" style="color: var(--cobalt-dark)">
+        <g transform="translate(4 4)">
+          <circle cx="60" cy="60" r="54"></circle>
+          <path d="M50 48 L64 60 L50 72"></path>
+        </g>
+      </svg>
+      <span style="font-family: var(--font-sans); font-size: 17px; font-weight: 300">operator</span>
+    </div>
+    <a href="Menu.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400">[menu]</a>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow: hidden; box-sizing: border-box; padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 14px">
+    <div style="font-size: 12px; color: var(--nickel)">14:02</div>
+    <div style="display: flex; gap: 10px; font-weight: 400">
+      <span style="color: var(--nickel)">›</span>
+      <span>make the slider purple</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; color: var(--nickel)">
+      <div style="display: flex; align-items: center; gap: 10px"><span style="width: 8px; height: 8px; background: var(--cobalt-dark); flex-shrink: 0"></span><span style="color: var(--ivory)">read_guide</span><span>mishka</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><span style="width: 8px; height: 8px; background: var(--cobalt-dark); flex-shrink: 0"></span><span style="color: var(--ivory)">dyn_edit</span><span>components/slider.ex</span></div>
+      <div style="display: flex; align-items: center; gap: 10px"><span style="width: 8px; height: 8px; background: var(--cobalt-dark); flex-shrink: 0"></span><span style="color: var(--ivory)">dyn_propose</span><span>purple slider</span></div>
+    </div>
+
+    <div style="font-family: var(--font-sans); font-size: 17px; font-weight: 300; line-height: 1.35">Changed the slider's track and thumb to purple. One file compiled and 67 reused. It waits for your screen lock before it goes live.</div>
+
+    <div style="border: 1px solid rgba(255,250,244,0.35); padding: 14px 14px 6px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-weight: 500">generation 4</span>
+        <span style="color: var(--nickel)">1 file changed</span>
+      </div>
+      <a href="Approval.dc.html" style="min-height: 48px; display: flex; align-items: center; font-weight: 400">[ review and approve ]</a>
+    </div>
+
+    <div style="color: var(--nickel); font-size: 12px">14:03</div>
+    <div style="display: flex; gap: 10px; font-weight: 400">
+      <span style="color: var(--nickel)">›</span>
+      <span>make the thumb bigger too</span>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 8px 16px; display: flex; justify-content: space-between; border-top: 1px solid rgba(255,250,244,0.2); font-size: 12px; color: var(--nickel)">
+    <span>claude · 12.4k tokens</span>
+    <span>5h 38% · week 12%</span>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border: 1px solid var(--nickel); box-sizing: border-box; padding: 0 12px">
+      <span style="color: var(--nickel)">›</span>
+      <label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+      <input id="msg" type="text" placeholder="message" style="flex: 1; min-width: 0; height: 44px; background: none; border: none; outline: none; color: var(--ivory); font-family: inherit; font-size: 14px; font-weight: 300">
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button type="button" style="flex: 1; min-height: 48px; border: 1px solid rgba(255,250,244,0.35); font-size: 14px; font-weight: 400">[attach]</button>
+      <button type="button" style="flex: 2; min-height: 48px; border: 1px solid rgba(255,250,244,0.35); font-size: 14px; font-weight: 400">[hold to talk]</button>
+      <button type="button" style="flex: 1; min-height: 48px; background: var(--ivory); color: var(--onyx); border: 1px solid var(--ivory); font-size: 14px; font-weight: 500">[send]</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

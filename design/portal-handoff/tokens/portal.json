@@ -1,0 +1,50 @@
+{
+  "name": "portal",
+  "note": "Extracted by hand from the mockups. Mockup values, not a system the apps already have.",
+  "color": {
+    "bg": "#121417",
+    "panel": "#1a1d22",
+    "line": "#2a2e35",
+    "lineStrong": "#3a3f48",
+    "text": "#dfe2e8",
+    "textSoft": "#c3c7cf",
+    "muted": "#9aa0ab",
+    "accent": "#7cc4d6",
+    "accentOnLight": "#1f7a91",
+    "needsYou": "#e3b25c",
+    "onAccent": "#121417",
+    "onLightFill": "#121417",
+    "lightFill": "#dfe2e8"
+  },
+  "colorUsage": {
+    "accent": "prompt marker, live/connected, primary button fill, tool-call squares",
+    "needsYou": "stop button, host questions, can-run-commands warning",
+    "muted": "metadata, results (└ lines), thinking text; do not go dimmer than this on bg",
+    "panel": "viewfinder, bottom sheet"
+  },
+  "font": {
+    "family": "JetBrains Mono",
+    "fallback": "ui-monospace, Menlo, monospace",
+    "weights": { "light": 300, "regular": 400, "medium": 500 },
+    "size": { "meta": 12, "detail": 13, "base": 14, "emphasis": 16, "title": 18, "screenTitle": 28 },
+    "lineHeight": { "base": 1.5, "prose": 1.6, "title": 1.2 },
+    "tracking": { "wordmark": "-0.02em" }
+  },
+  "space": {
+    "pagePadding": 16,
+    "touchMin": 48,
+    "rowMin": 72,
+    "gap": 8,
+    "sectionGap": 28
+  },
+  "shape": {
+    "radius": 0,
+    "border": 1,
+    "marker": 8
+  },
+  "markers": {
+    "filledSquare": "online or live",
+    "hollowSquare": "idle, running step, or offline",
+    "chevron": "collapsible chunk; rotates 90 degrees when open"
+  }
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator: menu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/clarity/styles.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:"Stack Sans Headline","Stack Sans",ui-sans-serif,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--onyx); color: var(--ivory); font-family: var(--font-sans); font-weight: 300; overflow: hidden">
+
+  <div style="height: 64px; flex-shrink: 0; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2)">
+    <a href="Terminal.dc.html" style="min-height: 48px; display: flex; align-items: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 400">[back]</a>
+    <span style="font-size: 17px; font-weight: 400">Menu</span>
+    <span style="width: 56px"></span>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 8px 16px 0">
+
+    <div style="padding: 20px 0 6px; font-size: 14px; font-weight: 500; color: var(--nickel)">Agent</div>
+    <div style="border-top: 1px solid rgba(255,250,244,0.35)">
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Accounts</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">claude</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Model</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">choose</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Sessions</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">resume</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Usage</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">5h · week</span></a>
+    </div>
+
+    <div style="padding: 24px 0 6px; font-size: 14px; font-weight: 500; color: var(--nickel)">Changes</div>
+    <div style="border-top: 1px solid rgba(255,250,244,0.35)">
+      <div style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Approve all</span><span style="min-height: 44px; min-width: 64px; box-sizing: border-box; border: 1px solid var(--nickel); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 400">off</span></div>
+      <div style="padding: 10px 0 0; font-size: 14px; font-weight: 300; line-height: 1.35; color: var(--nickel)">Turning it on asks for your screen lock. While it is on, the status line shows auto.</div>
+    </div>
+
+    <div style="padding: 24px 0 6px; font-size: 14px; font-weight: 500; color: var(--nickel)">Front</div>
+    <div style="border-top: 1px solid rgba(255,250,244,0.35)">
+      <a href="Library.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Component library</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">75</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Rescue screen</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">revert</span></a>
+    </div>
+
+    <div style="padding: 24px 0 6px; font-size: 14px; font-weight: 500; color: var(--nickel)">Network</div>
+    <div style="border-top: 1px solid rgba(255,250,244,0.35)">
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Join a remote session</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">scan</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Local cluster</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">off</span></a>
+      <a href="Menu.dc.html" style="min-height: 56px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,250,244,0.2); font-size: 18px"><span>Diagnostics</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--nickel)">1.3.1</span></a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

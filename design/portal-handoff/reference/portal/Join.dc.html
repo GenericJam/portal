@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal: join a session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5; overflow: hidden">
+
+  <div style="height: 64px; flex-shrink: 0; box-sizing: border-box; padding: 0 8px 0 8px; display: flex; align-items: center; border-bottom: 1px solid #2a2e35">
+    <a href="Sessions.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400">[back]</a>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; padding: 28px 16px 0">
+    <div style="font-size: 12px; font-weight: 500; color: #9aa0ab">Code scanned</div>
+    <h1 style="margin: 6px 0 0; font-size: 28px; font-weight: 300; line-height: 1.2; letter-spacing: -0.01em">Join api-refactor?</h1>
+    <p style="margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: #c3c7cf">Nothing connects until you tap join. Check that this is your own computer.</p>
+
+    <div style="margin-top: 28px; border-top: 1px solid #2a2e35">
+      <div style="min-height: 52px; box-sizing: border-box; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a2e35"><span style="color: #9aa0ab">relay</span><span>my.omp.sh</span></div>
+      <div style="min-height: 52px; box-sizing: border-box; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a2e35"><span style="color: #9aa0ab">directory</span><span>~/code/billing</span></div>
+      <div style="min-height: 52px; box-sizing: border-box; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a2e35"><span style="color: #9aa0ab">access</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; background: #e3b25c"></span>can prompt</span></div>
+    </div>
+
+    <div style="margin-top: 20px; box-sizing: border-box; border: 1px solid #e3b25c; padding: 14px 16px">
+      <div style="font-weight: 500; color: #e3b25c">This link can run commands</div>
+      <div style="margin-top: 4px; font-size: 13px; line-height: 1.6; color: #c3c7cf">Whoever holds it can prompt the agent on your computer, with its tools and files.</div>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 8px">
+    <a href="Live.dc.html" style="min-height: 56px; box-sizing: border-box; background: #7cc4d6; color: #121417; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500">[join]</a>
+    <a href="Sessions.dc.html" style="min-height: 56px; box-sizing: border-box; border: 1px solid #3a3f48; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 400">[cancel]</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

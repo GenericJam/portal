@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal name and mark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="width: 1200px; height: 560px; box-sizing: border-box; display: flex; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300">
+  <div style="width: 700px; box-sizing: border-box; padding: 56px; display: flex; flex-direction: column; justify-content: space-between">
+    <div style="font-size: 14px; font-weight: 500; color: #9aa0ab">Mark</div>
+    <div style="display: flex; align-items: center; gap: 48px">
+      <svg width="300" height="180" viewBox="0 0 200 120" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Portal mark: a cursor, a prompt and a portal ring" style="flex-shrink: 0; color: #dfe2e8">
+        <path d="M26 34 V86"></path>
+        <path d="M60 32 L100 60 L60 88"></path>
+        <ellipse cx="146" cy="60" rx="22" ry="42" stroke="#7cc4d6"></ellipse>
+        <ellipse cx="146" cy="60" rx="11" ry="26" stroke="#7cc4d6" stroke-width="3" opacity="0.6"></ellipse>
+      </svg>
+      <div>
+        <div style="font-size: 72px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em">p<svg viewBox="0 0 20 32" fill="none" stroke="#7cc4d6" aria-hidden="true" style="width: 0.5em; height: 0.64em; margin: 0 0.04em; vertical-align: -0.04em"><ellipse cx="10" cy="16" rx="7.5" ry="13.5" stroke-width="3"></ellipse><ellipse cx="10" cy="16" rx="3.5" ry="8" stroke-width="1.5" opacity="0.6"></ellipse></svg>rtal</div>
+        <div style="margin-top: 14px; font-size: 18px; font-weight: 300; line-height: 1.5; max-width: 340px; color: #9aa0ab">Your coding session, still running on your machine</div>
+      </div>
+    </div>
+    <div style="font-size: 14px; font-weight: 300; line-height: 1.6; max-width: 520px; color: #9aa0ab">A cursor, a prompt, and a portal ring. It reads as a command going through to another machine, and the ring doubles as the o in the wordmark.</div>
+  </div>
+  <div style="width: 500px; box-sizing: border-box; padding: 56px; background: #1a1d22; display: flex; flex-direction: column; justify-content: space-between">
+    <div style="font-size: 14px; font-weight: 500; color: #9aa0ab">App icon</div>
+    <div style="display: flex; gap: 32px; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="width: 168px; height: 168px; background: #dfe2e8; border-radius: 36px; display: flex; align-items: center; justify-content: center">
+          <svg width="116" height="116" viewBox="0 0 128 128" fill="none" stroke="#121417" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 38 L56 64 L20 90"></path>
+            <ellipse cx="92" cy="64" rx="20" ry="44" stroke="#1f7a91"></ellipse>
+            <ellipse cx="92" cy="64" rx="9" ry="26" stroke="#1f7a91" stroke-width="3.5" opacity="0.6"></ellipse>
+          </svg>
+        </div>
+        <div style="font-size: 14px; color: #9aa0ab">Light</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="width: 168px; height: 168px; background: #121417; border: 1px solid #2a2e35; box-sizing: border-box; border-radius: 36px; display: flex; align-items: center; justify-content: center">
+          <svg width="116" height="116" viewBox="0 0 128 128" fill="none" stroke="#dfe2e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 38 L56 64 L20 90"></path>
+            <ellipse cx="92" cy="64" rx="20" ry="44" stroke="#7cc4d6"></ellipse>
+            <ellipse cx="92" cy="64" rx="9" ry="26" stroke="#7cc4d6" stroke-width="3.5" opacity="0.6"></ellipse>
+          </svg>
+        </div>
+        <div style="font-size: 14px; color: #9aa0ab">Dark</div>
+      </div>
+    </div>
+    <div style="font-size: 14px; font-weight: 300; line-height: 1.6; color: #9aa0ab">Cyan marks the prompt and the live connection. Amber is kept for when the host asks you something.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

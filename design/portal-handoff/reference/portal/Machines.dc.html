@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal: machines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+a{color:inherit;text-decoration:none}
+a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #121417; color: #dfe2e8; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-weight: 300; font-size: 14px; line-height: 1.5; overflow: hidden">
+
+  <div style="height: 64px; flex-shrink: 0; box-sizing: border-box; padding: 0 8px 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a2e35">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg width="36" height="22" viewBox="0 0 200 120" fill="none" stroke="#dfe2e8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M26 34 V86"></path>
+        <path d="M60 32 L100 60 L60 88"></path>
+        <ellipse cx="146" cy="60" rx="22" ry="42" stroke="#7cc4d6"></ellipse>
+      </svg>
+      <span style="font-size: 17px; font-weight: 400">portal</span>
+    </div>
+    <a href="Pair.dc.html" style="min-height: 48px; padding: 0 8px; display: flex; align-items: center; font-weight: 400; color: #7cc4d6">[pair]</a>
+  </div>
+
+  <div style="flex: 1 1 0; min-height: 0; overflow: hidden; padding: 24px 16px 0">
+    <div style="font-size: 12px; font-weight: 500; color: #9aa0ab">Your machines</div>
+    <div style="margin-top: 8px; border-top: 1px solid #2a2e35">
+
+      <a href="Sessions.dc.html" style="display: block; min-height: 80px; box-sizing: border-box; padding: 14px 0; border-bottom: 1px solid #2a2e35">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 400"><span style="width: 8px; height: 8px; background: #7cc4d6"></span>studio-mac</span>
+          <span style="font-size: 12px; color: #7cc4d6">online</span>
+        </div>
+        <div style="margin-top: 2px; padding-left: 16px; font-size: 12px; color: #9aa0ab">3 sessions · 1 running</div>
+      </a>
+
+      <a href="Sessions.dc.html" style="display: block; min-height: 80px; box-sizing: border-box; padding: 14px 0; border-bottom: 1px solid #2a2e35">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 400"><span style="width: 8px; height: 8px; background: #7cc4d6"></span>work-laptop</span>
+          <span style="font-size: 12px; color: #7cc4d6">online</span>
+        </div>
+        <div style="margin-top: 2px; padding-left: 16px; font-size: 12px; color: #9aa0ab">1 session · idle</div>
+      </a>
+
+      <a href="Sessions.dc.html" style="display: block; min-height: 80px; box-sizing: border-box; padding: 14px 0; border-bottom: 1px solid #2a2e35">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 400; color: #9aa0ab"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1px solid #9aa0ab"></span>home-server</span>
+          <span style="font-size: 12px; color: #9aa0ab">offline</span>
+        </div>
+        <div style="margin-top: 2px; padding-left: 16px; font-size: 12px; color: #9aa0ab">last seen 2 days ago</div>
+      </a>
+    </div>
+
+    <div style="margin-top: 24px; font-size: 13px; line-height: 1.6; color: #9aa0ab">The agent and its files stay on the machine. Portal only shows and steers the session.</div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; padding: 12px 16px 24px; border-top: 1px solid #2a2e35">
+    <a href="Join.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; font-weight: 400; color: #c3c7cf">[join a shared session by link]</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
