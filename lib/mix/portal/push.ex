@@ -259,7 +259,9 @@ defmodule Mix.Portal.Push do
     end
   end
 
-  # :httpc, not mob_push's Req: only the Mac pushes, and only under mix.
+  # :httpc, not mob_push's Req: only the Mac pushes, and only under mix. The
+  # OS trust store, not CAStore: a network that inspects TLS (Cloudflare WARP,
+  # a company proxy) signs with a CA the OS trusts and CAStore doesn't.
   defp post(url, body) do
     with {:ok, _apps} <- Application.ensure_all_started([:inets, :ssl]) do
       request = {String.to_charlist(url), [], ~c"application/json", body}
@@ -270,7 +272,7 @@ defmodule Mix.Portal.Push do
         autoredirect: false,
         ssl: [
           verify: :verify_peer,
-          cacertfile: CAStore.file_path(),
+          cacerts: :public_key.cacerts_get(),
           customize_hostname_check: [
             match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
           ]
