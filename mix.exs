@@ -25,7 +25,7 @@ defmodule Portal.MixProject do
   defp deps do
     [
       {:mob, "~> 0.9.33"},
-      {:mob_dev, "~> 0.7.32", only: :dev, runtime: false},
+      {:mob_dev, "~> 0.7.38", only: :dev, runtime: false},
       # mix mob.icon needs it to render the app icon (Mac only).
       {:image, "~> 0.54", only: :dev, runtime: false},
       {:ecto_sqlite3, "~> 0.18"},
