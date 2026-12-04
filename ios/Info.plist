@@ -12,10 +12,10 @@
     <!-- Build number: above every build App Store Connect has seen before
          each TestFlight upload (it refuses one twice). -->
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <!-- Follows `version` in mix.exs; mob_dev doesn't stamp it. -->
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.1.1</string>
     <!-- Export compliance. Portal implements standard algorithms outside
          Apple's OS (TLS, and the directory room's Ed25519 signatures and
          AES-256-GCM sealing, through OTP's :crypto). Apple asks no
