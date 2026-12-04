@@ -56,6 +56,19 @@ soon as the Mac lists it as shared. `$PORTAL_OMP`, `$PORTAL_REX` and
 `$PORTAL_OMP_SESSIONS` override the `omp`, `rex` and sessions directory the host
 uses.
 
+Sessions you start yourself share only after `/collab`, so the phone can't
+open them until then. To share every interactive session as it starts, add
+this to your omp config (`~/.omp/agent/config.yml`):
+
+```yaml
+collab:
+  autoStart: control
+```
+
+Sessions already running keep their state: run `/collab` in them once, or
+restart them. The relay can't do this for you: only the omp process holds the
+session and its room key, so it must open the room itself.
+
 The pairing code is a secret. Whoever holds it can open every shared session on
 that Mac with full control. If it leaks, run `mix portal.pair --new`.
 
