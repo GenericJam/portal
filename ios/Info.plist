@@ -9,10 +9,21 @@
     <string>Portal</string>
     <key>CFBundleExecutable</key>
     <string>Portal</string>
+    <!-- Build number: above every build App Store Connect has seen before
+         each TestFlight upload (it refuses one twice). -->
     <key>CFBundleVersion</key>
-    <string>1.0</string>
+    <string>1</string>
+    <!-- Follows `version` in mix.exs; mob_dev doesn't stamp it. -->
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>0.1.0</string>
+    <!-- Export compliance. Portal implements standard algorithms outside
+         Apple's OS (TLS, and the directory room's Ed25519 signatures and
+         AES-256-GCM sealing, through OTP's :crypto). Apple asks no
+         documentation for that unless the app is on the App Store in
+         France; there this becomes true plus
+         ITSEncryptionExportComplianceCode. -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>CFBundleIconName</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
