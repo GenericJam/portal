@@ -109,6 +109,12 @@ restart it after adding them. The push tokens phones registered are in
 
    `env` is `sandbox` for a development build, `production` for TestFlight
    and the App Store.
+3. Run `mix mob.provision` once on the Mac that builds the app, then
+   rebuild it (`mix mob.deploy --native --ios`). `ios/portal.entitlements`
+   asks for push (`aps-environment`), so provisioning turns on Push
+   Notifications for the App ID and the profile it downloads allows it.
+   The entitlements name team `Q89CW299G8`: under another team, change
+   both ids in that file.
 
 Check the setup:
 
@@ -156,3 +162,7 @@ mix test
 | `lib/portal/theme.ex`, `lib/portal/ui.ex` | The design tokens and the shared building blocks |
 | `lib/mix/` | The Mac side: `mix portal.pair`, `portal.host`, `portal.collab` |
 | `design/portal-handoff/` | The design handoff: specs, tokens, assets, reference mockups |
+
+## License
+
+MIT, see [LICENSE](LICENSE).

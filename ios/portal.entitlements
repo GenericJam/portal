@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  mob_dev signs the device build with this file verbatim (no Xcode variable
+  expansion), so the team and bundle ids are literal: keep them in step with
+  CFBundleIdentifier in ios/Info.plist. application-identifier must stay: the
+  Keychain (Portal.SecureStore) needs it.
+  aps-environment: sandbox APNs, for development builds. `mix mob.provision`
+  sees it and turns on Push Notifications for the App ID.
+-->
+<plist version="1.0">
+<dict>
+    <key>application-identifier</key>
+    <string>Q89CW299G8.com.genericjam.portal</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>Q89CW299G8</string>
+    <key>get-task-allow</key>
+    <true/>
+    <key>aps-environment</key>
+    <string>development</string>
+</dict>
+</plist>
