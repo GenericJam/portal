@@ -46,7 +46,7 @@ defmodule Portal.MachinesScreenTest do
     view = mount_screen(MachinesScreen)
     assert_renderable(view)
     assert text(view) =~ "Your machines"
-    assert text(view) =~ "No machines yet. On your computer, run mix portal.pair"
+    assert text(view) =~ "No machines yet. On your computer, install Portal's plugin in omp or pi"
     assert text(view) =~ "The agent and its files stay on the machine."
     refute text(view) =~ "Joined by link"
 

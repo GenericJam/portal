@@ -48,7 +48,7 @@ defmodule Portal.Collab.MacDirectory do
   @switch_ms 10_000
   @max_failures 3
   @probe_ms 300_000
-  @final %{4004 => "the Mac isn't sharing its sessions now"}
+  @final %{4004 => "the computer isn't sharing its sessions now"}
   # A Mac that sends lists without end can't take the app's memory.
   @max_heap_words 8_000_000
 
@@ -214,7 +214,7 @@ defmodule Portal.Collab.MacDirectory do
     s =
       if s.closed,
         do: s,
-        else: failed(tap(s, &tell(&1, {:offline, "the connection to the Mac stopped"})))
+        else: failed(tap(s, &tell(&1, {:offline, "the connection to the computer stopped"})))
 
     # A failure may have moved it to another relay already.
     if s.socket,

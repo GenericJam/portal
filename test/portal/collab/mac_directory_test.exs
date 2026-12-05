@@ -161,7 +161,7 @@ defmodule Portal.Collab.MacDirectoryTest do
 
     Relay.close(handler, 4004)
     assert_receive {:mac_directory, @room, {:offline, reason}}, 2_000
-    assert reason == "the Mac isn't sharing its sessions now"
+    assert reason == "the computer isn't sharing its sessions now"
     refute_receive {:mac_directory, @room, {:offline, _}}, 50
 
     assert_receive {:relay_connected, _again, %{path: "/r/" <> @room}}, 2_000
@@ -174,7 +174,7 @@ defmodule Portal.Collab.MacDirectoryTest do
     assert %{"t" => "list"} = Relay.receive_frame(@key)
 
     Process.exit(:sys.get_state(pid).socket, :kill)
-    assert_receive {:mac_directory, @room, {:offline, "the connection to the Mac stopped"}}, 2_000
+    assert_receive {:mac_directory, @room, {:offline, "the connection to the computer stopped"}}, 2_000
 
     assert_receive {:relay_connected, _again, %{path: "/r/" <> @room}}, 2_000
     assert %{"t" => "list"} = Relay.receive_frame(@key)

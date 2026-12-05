@@ -599,11 +599,11 @@ defmodule Portal.Collab.Directory do
           {:ok,
            %{link: link, name: name(params["n"]), public_key: public_key, fallbacks: fallbacks}}
         else
-          _ -> {:error, "That Mac pairing code is damaged: show it again."}
+          _ -> {:error, "That pairing code is damaged: show it again."}
         end
 
       {:ok, _} ->
-        {:error, "That Mac pairing code is incomplete: run mix portal.pair again."}
+        {:error, "That pairing code is incomplete: show it again with /portal pair."}
 
       :error ->
         :not_mac

@@ -202,7 +202,7 @@ defmodule Portal.SessionsScreen do
 
     [
       UI.text(
-        "#{name} is offline#{why}. Is mix portal.host running on it? " <>
+        "#{name} is offline#{why}. Is its Portal host running? (/portal host install in omp or pi) " <>
           "The list below is from when it was last seen.",
         color: :muted,
         padding_bottom: 16

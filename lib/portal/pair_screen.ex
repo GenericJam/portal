@@ -47,7 +47,7 @@ defmodule Portal.PairScreen do
           color: :text_soft,
           padding_top: 24
         ),
-        UI.text("On the computer, in the portal folder: mix portal.pair",
+        UI.text("On the computer, in omp or pi: /portal pair",
           size: :meta,
           color: :muted,
           padding_top: 4

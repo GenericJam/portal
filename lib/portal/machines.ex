@@ -370,9 +370,15 @@ defmodule Portal.Machines do
 
   defp reachable(s, room) do
     case s.machines[room] do
-      nil -> {:error, "This phone isn't paired with that machine any more."}
-      %{state: :online} = m -> {:ok, m}
-      %{name: name} -> {:error, "#{name} is offline. Is mix portal.host running on it?"}
+      nil ->
+        {:error, "This phone isn't paired with that machine any more."}
+
+      %{state: :online} = m ->
+        {:ok, m}
+
+      %{name: name} ->
+        {:error,
+         "#{name} is offline. Is its Portal host running? (/portal host install in omp or pi)"}
     end
   end
 

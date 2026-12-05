@@ -402,7 +402,7 @@ defmodule Portal.Collab.DirectoryTest do
       public: public
     } do
       code = Directory.pair_link(link, "Studio", public)
-      damaged = {:error, "That Mac pairing code is damaged: show it again."}
+      damaged = {:error, "That pairing code is damaged: show it again."}
 
       assert Directory.from_text(code <> "&f=ws%3A%2F%2Fevil.example") == damaged
       assert Directory.from_text(code <> "&f=not-a-relay") == damaged

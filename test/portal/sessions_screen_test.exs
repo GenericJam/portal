@@ -215,7 +215,7 @@ defmodule Portal.SessionsScreenTest do
     Relay.close(host.handler, 4004)
     view = until(view, &match?([%{state: :offline}], &1))
     assert text(view) =~ "studio-mac is offline"
-    assert text(view) =~ "Is mix portal.host running on it?"
+    assert text(view) =~ "Is its Portal host running?"
 
     view = render_info(view, {:tap, :new_session})
     assert nav(view) == nil

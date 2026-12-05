@@ -164,8 +164,8 @@ defmodule Portal.MachinesScreen do
   defp machine_rows([]) do
     [
       UI.text(
-        "No machines yet. On your computer, run mix portal.pair in the portal folder, " <>
-          "then tap [pair] and scan the code.",
+        "No machines yet. On your computer, install Portal's plugin in omp or pi " <>
+          "(see genericjam.com/portal), run /portal pair, then tap [pair] and scan the code.",
         color: :muted,
         padding_top: 14
       )
