@@ -174,7 +174,9 @@ defmodule Portal.Collab.MacDirectoryTest do
     assert %{"t" => "list"} = Relay.receive_frame(@key)
 
     Process.exit(:sys.get_state(pid).socket, :kill)
-    assert_receive {:mac_directory, @room, {:offline, "the connection to the computer stopped"}}, 2_000
+
+    assert_receive {:mac_directory, @room, {:offline, "the connection to the computer stopped"}},
+                   2_000
 
     assert_receive {:relay_connected, _again, %{path: "/r/" <> @room}}, 2_000
     assert %{"t" => "list"} = Relay.receive_frame(@key)

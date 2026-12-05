@@ -383,6 +383,9 @@ defmodule Portal.OmpPluginVectors do
             "-0b6f5d1e",
             "0B6F5D1E",
             "0b6f5d1e x",
+            "ses_3f9a1c2b7e0dZq4Kx8mNpR",
+            "_ses_3f9a1c",
+            "ses_3f9a.1c",
             String.duplicate("a", 64),
             String.duplicate("a", 65)
           ],

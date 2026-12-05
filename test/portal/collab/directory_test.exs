@@ -53,11 +53,24 @@ defmodule Portal.Collab.DirectoryTest do
              Directory.parse_sessions(wire(frame), public, link.room_id)
   end
 
-  test "a resume frame is taken only with an omp session id that can't read as an option" do
+  test "a resume frame is taken only with an agent session id that can't read as an option" do
     sid = "01a18de2-53c8-72f6-ab5a-bc6ec2b558cb"
     assert Directory.resume_sid(wire(Directory.resume_frame(sid))) == {:ok, sid}
 
-    for bad <- ["-01a18de2-53c8", "--config=/tmp/x", "01A18DE2-53C8", "01a1 8de2", "", 42] do
+    for ok <- ["ses_3f9a1c2b7e0dZq4Kx8mNpR", "01A18DE2-53C8"] do
+      assert Directory.resume_sid(wire(Directory.resume_frame(ok))) == {:ok, ok}
+    end
+
+    for bad <- [
+          "-01a18de2-53c8",
+          "--config=/tmp/x",
+          "_ses_3f9a1c2b",
+          "ses_3f9a.1c2b",
+          "ses_1c2/../x",
+          "01a1 8de2",
+          "",
+          42
+        ] do
       assert Directory.resume_sid(%{"t" => "resume", "v" => 1, "sid" => bad}) == :error
     end
 

@@ -261,12 +261,14 @@ defmodule Portal.Collab.Directory do
   end
 
   @doc """
-  True for a string shaped like an omp session id: lowercase hex and dashes
-  (a UUID), never with a leading dash, so an id can't read as an option on a
-  command line.
+  True for a string shaped like an agent's session id: an omp or pi UUID
+  (lowercase hex and dashes) or an opencode `ses_…` id, so letters, digits,
+  `_` and `-`, 8 to 64 of them, never with a leading `_` or `-`, so an id
+  can't read as an option on a command line.
   """
   @spec sid?(term()) :: boolean()
-  def sid?(sid), do: is_binary(sid) and Regex.match?(~r/\A[0-9a-f][0-9a-f-]{7,63}\z/, sid)
+  def sid?(sid),
+    do: is_binary(sid) and Regex.match?(~r/\A[0-9A-Za-z][0-9A-Za-z_-]{7,63}\z/, sid)
 
   @doc """
   True for a string shaped like an agent's name: a lowercase letter, then
